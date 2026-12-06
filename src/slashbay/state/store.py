@@ -260,4 +260,8 @@ def build_store(dsn: str) -> Store:
         if path == ":memory:":
             return MemoryStore()
         return SqliteStore(path)
+    if parsed.scheme in {"postgres", "postgresql"}:
+        from slashbay.state.postgres import PostgresStore
+
+        return PostgresStore(dsn)
     raise ValueError(f"unsupported state DSN: {dsn}")

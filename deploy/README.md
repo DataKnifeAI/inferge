@@ -10,7 +10,7 @@ Fleet applies **gitops-dev**, not this repo.
 |------|--------|
 | Cluster | `prd-apps` |
 | Namespace | `slashbay` |
-| Harbor image | `harbor.dataknife.net/library/slashbay` |
+| Harbor images | `harbor.dataknife.net/library/slashbay` + `…/slashbay-worker` |
 | Fleet path | `slashbay/overlays/prd-apps` in [DataKnifeAI/gitops-dev](https://github.com/DataKnifeAI/gitops-dev) |
 | In-cluster URL | `http://slashbay.slashbay.svc.cluster.local` |
 | Webhook host | `https://slashbay.dataknife.net` (nginx Ingress; needs DNS) |

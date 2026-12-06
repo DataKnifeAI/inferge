@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from slashbay.app import create_app
 from slashbay.config import Settings
-from slashbay.jobs.models import ProgressBody
+from slashbay.jobs.models import CompleteBody, ProgressBody
 from slashbay.jobs.queue import JobsQueue
 from slashbay.service import Herald
 from slashbay.state.models import RunStatus
@@ -40,9 +40,11 @@ def _settings(**overrides: object) -> Settings:
         "github_webhook_secret": GITHUB_SECRET,
         "gitlab_webhook_token": GITLAB_TOKEN,
         "openai_api_key": "",
+        "openrouter_api_key": "",
         "coder_access_url": "",
         "coder_token": "",
         "worker_token": WORKER_TOKEN,
+        "require_verify_on_complete": True,
     }
     values.update(overrides)
     return Settings(**values)
@@ -108,7 +110,7 @@ def _actionable_issue() -> IssueEvent:
 
 def test_claim_401_without_token() -> None:
     client = _client()
-    response = client.get("/v1/jobs/claim", params={"workspace": "warm-1"})
+    response = client.get("/v1/jobs/claim", params={"worker": "warm-1"})
     assert response.status_code == 401
 
 
@@ -116,7 +118,7 @@ def test_claim_401_wrong_token() -> None:
     client = _client()
     response = client.get(
         "/v1/jobs/claim",
-        params={"workspace": "warm-1"},
+        params={"worker": "warm-1"},
         headers=_auth("nope"),
     )
     assert response.status_code == 401
@@ -125,15 +127,23 @@ def test_claim_401_wrong_token() -> None:
 def test_second_claim_204() -> None:
     client = _client()
     _post_github(client)
-    first = client.get("/v1/jobs/claim", params={"workspace": "warm-1"}, headers=_auth())
+    first = client.get("/v1/jobs/claim", params={"worker": "warm-1"}, headers=_auth())
     assert first.status_code == 200
     job = first.json()
     assert job["run_id"]
     assert job["git_url"].endswith("slashbay.git")
-    assert job["command"][0:2] == ["agent", "-p"]
+    assert job["command"][0:2] == ["slashbay-worker", "run"]
+    assert job["verify_command"] == "make verify"
     assert "Fix the webhook retry loop" in job["prompt"]
-    second = client.get("/v1/jobs/claim", params={"workspace": "warm-2"}, headers=_auth())
+    second = client.get("/v1/jobs/claim", params={"worker": "warm-2"}, headers=_auth())
     assert second.status_code == 204
+
+
+def test_claim_accepts_legacy_workspace_param() -> None:
+    client = _client()
+    _post_github(client)
+    first = client.get("/v1/jobs/claim", params={"workspace": "legacy-1"}, headers=_auth())
+    assert first.status_code == 200
 
 
 def test_duplicate_webhook_does_not_two_jobs() -> None:
@@ -141,9 +151,9 @@ def test_duplicate_webhook_does_not_two_jobs() -> None:
     first = _post_github(client, delivery="same-delivery")
     second = _post_github(client, delivery="same-delivery")
     assert first["run_id"] == second["run_id"]
-    claimed = client.get("/v1/jobs/claim", params={"workspace": "warm-1"}, headers=_auth())
+    claimed = client.get("/v1/jobs/claim", params={"worker": "warm-1"}, headers=_auth())
     assert claimed.status_code == 200
-    empty = client.get("/v1/jobs/claim", params={"workspace": "warm-2"}, headers=_auth())
+    empty = client.get("/v1/jobs/claim", params={"worker": "warm-2"}, headers=_auth())
     assert empty.status_code == 204
 
 
@@ -152,14 +162,44 @@ def test_duplicate_issue_without_new_job() -> None:
     first = _post_github(client, delivery="a")
     second = _post_github(client, delivery="b")
     assert first["run_id"] == second["run_id"]
-    first_claim = client.get(
-        "/v1/jobs/claim", params={"workspace": "w1"}, headers=_auth()
-    )
-    second_claim = client.get(
-        "/v1/jobs/claim", params={"workspace": "w2"}, headers=_auth()
-    )
+    first_claim = client.get("/v1/jobs/claim", params={"worker": "w1"}, headers=_auth())
+    second_claim = client.get("/v1/jobs/claim", params={"worker": "w2"}, headers=_auth())
     assert first_claim.status_code == 200
     assert second_claim.status_code == 204
+
+
+def test_complete_ok_requires_verify() -> None:
+    client = _client()
+    _post_github(client)
+    claimed = client.get("/v1/jobs/claim", params={"worker": "w1"}, headers=_auth())
+    job_id = claimed.json()["id"]
+    bad = client.post(
+        f"/v1/jobs/{job_id}/complete",
+        headers=_auth(),
+        json={"ok": True, "summary": "shipped"},
+    )
+    assert bad.status_code == 400
+    good = client.post(
+        f"/v1/jobs/{job_id}/complete",
+        headers=_auth(),
+        json={"ok": True, "summary": "shipped", "verify_ok": True, "verify_output": "ok"},
+    )
+    assert good.status_code == 200
+    assert good.json()["status"] == "done"
+
+
+def test_complete_failure_without_verify_ok() -> None:
+    client = _client()
+    _post_github(client)
+    claimed = client.get("/v1/jobs/claim", params={"worker": "w1"}, headers=_auth())
+    job_id = claimed.json()["id"]
+    response = client.post(
+        f"/v1/jobs/{job_id}/complete",
+        headers=_auth(),
+        json={"ok": False, "error": "boom"},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "failed"
 
 
 @pytest.mark.asyncio
@@ -172,15 +212,15 @@ async def test_progress_claimed_comments_once() -> None:
     run = await herald.handle(_actionable_issue(), delivery_id="d-11")
     assert run is not None
     assert run.status is RunStatus.queued
-    assert any("queued for a warm workspace" in item for item in publisher.comments)
+    assert any("queued for a warm worker" in item for item in publisher.comments)
 
     job = await queue.claim("warm-alpha")
     assert job is not None
     claimed_comments = [c for c in publisher.comments if c.startswith("claimed by ")]
     assert claimed_comments == ["claimed by warm-alpha"]
 
-    await queue.progress(job.id, ProgressBody(status="claimed", workspace="warm-alpha"))
-    await queue.progress(job.id, ProgressBody(status="claimed", workspace="warm-alpha"))
+    await queue.progress(job.id, ProgressBody(status="claimed", worker="warm-alpha"))
+    await queue.progress(job.id, ProgressBody(status="claimed", worker="warm-alpha"))
     claimed_comments = [c for c in publisher.comments if c.startswith("claimed by ")]
     assert claimed_comments == ["claimed by warm-alpha"]
 
@@ -216,4 +256,19 @@ async def test_herald_enqueues_does_not_berth() -> None:
     assert run.status is RunStatus.queued
     assert run.workspace is None
     assert "dispatch" in run.extra
-    assert run.extra["dispatch"]["command"][0:2] == ["agent", "-p"]
+    assert run.extra["dispatch"]["command"][0:2] == ["slashbay-worker", "run"]
+
+
+@pytest.mark.asyncio
+async def test_complete_rejects_ok_without_verify() -> None:
+    publisher = RecordingPublisher()
+    settings = _settings(require_verify_on_complete=True)
+    store = MemoryStore()
+    queue = JobsQueue(settings, store, publisher)
+    herald = Herald(settings, store, HeuristicTriage(), publisher, queue)
+    await herald.handle(_actionable_issue(), delivery_id="d-verify")
+    job = await queue.claim("w1")
+    assert job is not None
+    with pytest.raises(Exception) as exc:
+        await queue.complete(job.id, CompleteBody(ok=True, summary="nope"))
+    assert "verify_ok" in str(exc.value.detail)

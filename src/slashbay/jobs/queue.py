@@ -58,6 +58,7 @@ def job_view(run: Run) -> JobView:
         git_url=plan.git_url,
         issue_url=run.issue.url,
         command=plan.command,
+        verify_command=plan.verify_command or "make verify",
     )
 
 
@@ -70,11 +71,13 @@ class JobsQueue:
         store: Store,
         publisher,
         coder: CoderClient | None = None,
+        learner=None,
     ) -> None:
         self.settings = settings
         self.store = store
         self.publisher = publisher
         self.coder = coder
+        self.learner = learner
         self._lock = threading.Lock()
 
     def existing(self, *, delivery_id: str, issue_key: str) -> Run | None:
@@ -113,22 +116,22 @@ class JobsQueue:
         except CoderError:
             log.warning("coder list/health failed; enqueue continues")
 
-    async def claim(self, workspace: str) -> JobView | None:
+    async def claim(self, worker: str) -> JobView | None:
         with self._lock:
-            run = self.store.claim_next(workspace, self.settings.job_lease_seconds)
+            run = self.store.claim_next(worker, self.settings.job_lease_seconds)
             if run is None:
                 return None
             run.workspace = WorkspaceRef(
-                id=workspace,
-                name=workspace,
-                template=self.settings.coder_template,
+                id=worker,
+                name=worker,
+                template=self.settings.coder_template or "slashbay-worker",
                 status="claimed",
             )
             self.store.put(run)
         await self._comment_once(
             run,
             "claimed",
-            f"claimed by {workspace}",
+            f"claimed by {worker}",
             labels=["slashbay:running"],
         )
         return job_view(run)
@@ -136,18 +139,18 @@ class JobsQueue:
     async def progress(self, job_id: str, body: ProgressBody) -> Run:
         with self._lock:
             run = self._require(job_id)
-            workspace = body.workspace or run.claimed_by
+            worker = body.worker_name() or run.claimed_by
             if body.status == "failed":
                 run.status = RunStatus.failed
                 run.error = body.detail or "worker reported failed"
             elif body.status != "mr_url":
                 run.status = RunStatus(body.status)
-            if workspace:
-                run.claimed_by = workspace
+            if worker:
+                run.claimed_by = worker
                 run.workspace = WorkspaceRef(
-                    id=workspace,
-                    name=workspace,
-                    template=self.settings.coder_template,
+                    id=worker,
+                    name=worker,
+                    template=self.settings.coder_template or "slashbay-worker",
                     status=body.status,
                 )
             if body.mr_url:
@@ -158,7 +161,7 @@ class JobsQueue:
         if body.status in _HEARTBEATS:
             return run
         if body.status == "claimed":
-            name = workspace or run.claimed_by or "workspace"
+            name = worker or run.claimed_by or "worker"
             await self._comment_once(
                 run, "claimed", f"claimed by {name}", labels=["slashbay:running"]
             )
@@ -179,10 +182,28 @@ class JobsQueue:
         return run
 
     async def complete(self, job_id: str, body: CompleteBody) -> Run:
+        if (
+            body.ok
+            and self.settings.require_verify_on_complete
+            and body.verify_ok is not True
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "complete ok=true requires verify_ok=true "
+                    f"(run `{self.settings.verify_command}` first)"
+                ),
+            )
+
         with self._lock:
             run = self._require(job_id)
             if body.mr_url:
                 run.extra["mr_url"] = body.mr_url
+            run.extra["verify"] = {
+                "ok": body.verify_ok,
+                "output": (body.verify_output or "")[:8000],
+                "command": body.verify_command or self.settings.verify_command,
+            }
             if body.ok:
                 run.status = RunStatus.done
                 run.error = ""
@@ -196,6 +217,7 @@ class JobsQueue:
             summary = body.summary or "done"
             extra = f"\n\n{body.mr_url}" if body.mr_url else ""
             await self._comment_once(run, "done", f"{summary}{extra}", labels=["slashbay:done"])
+            self._advance_learn_card(run, ok=True, mr_url=body.mr_url)
         else:
             await self._comment_once(
                 run,
@@ -203,7 +225,37 @@ class JobsQueue:
                 body.error or run.error or "job failed",
                 labels=["slashbay:failed"],
             )
+            self._advance_learn_card(run, ok=False, mr_url=body.mr_url)
+            if self.learner is not None:
+                try:
+                    self.learner.on_job_failed(run)
+                except Exception:  # noqa: BLE001
+                    log.exception("learner failed for job=%s", run.id)
         return run
+
+    def _advance_learn_card(self, run: Run, *, ok: bool, mr_url: str | None) -> None:
+        card_id = str(
+            run.extra.get("learn_card_id")
+            or run.extra.get("board_card_id")
+            or ""
+        )
+        if not card_id or self.learner is None or self.learner.board is None:
+            return
+        try:
+            from slashbay.board.models import BoardColumn
+
+            card = self.learner.board.get(card_id)
+            if ok:
+                card.column = BoardColumn.review if mr_url else BoardColumn.done
+                if mr_url:
+                    card.links["mr_url"] = mr_url
+            elif run.extra.get("learn_card_id"):
+                card.column = BoardColumn.learn
+            else:
+                card.column = BoardColumn.ready
+            self.learner.board.store.put(card)
+        except Exception:  # noqa: BLE001
+            log.exception("learn card advance failed card=%s", card_id)
 
     def _require(self, job_id: str) -> Run:
         run = self.store.get(job_id)

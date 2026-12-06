@@ -104,7 +104,12 @@ async def test_openai_escalates_when_confidence_low(monkeypatch: pytest.MonkeyPa
         )
 
     monkeypatch.setattr(OpenAITriage, "_complete", fake_complete)
-    settings = Settings(openai_api_key="sk-test", triage_escalate_below=0.7)
+    settings = Settings(
+        openai_api_key="sk-test",
+        triage_model="gpt-5-nano",
+        triage_escalate_model="gpt-5.6-luna",
+        triage_escalate_below=0.7,
+    )
     result = await OpenAITriage(settings).triage(
         IssueEvent(
             platform="github",
@@ -120,3 +125,12 @@ async def test_openai_escalates_when_confidence_low(monkeypatch: pytest.MonkeyPa
     assert calls == ["gpt-5-nano", "gpt-5.6-luna"]
     assert result.model == "gpt-5.6-luna"
     assert result.confidence == 0.88
+
+
+def test_llm_api_key_prefers_openrouter() -> None:
+    from slashbay.config import Settings
+
+    settings = Settings(openrouter_api_key="or-key", openai_api_key="oa-key")
+    assert settings.llm_api_key == "or-key"
+    settings2 = Settings(openrouter_api_key="", openai_api_key="oa-key")
+    assert settings2.llm_api_key == "oa-key"

@@ -5,7 +5,7 @@ from slashbay.dispatch.contract import build_dispatch_plan
 from slashbay.webhooks.events import IssueEvent
 
 
-def test_dispatch_plan_uses_agent_prompt_mode() -> None:
+def test_dispatch_plan_uses_slashbay_worker() -> None:
     issue = IssueEvent(
         platform="github",
         action="opened",
@@ -17,12 +17,13 @@ def test_dispatch_plan_uses_agent_prompt_mode() -> None:
         url="https://github.com/DataKnifeAI/slashbay/issues/4",
         clone_url="https://github.com/DataKnifeAI/slashbay.git",
     )
-    settings = Settings(cursor_api_key="sk-cursor-test", coder_template="dkai-agent")
-    plan = build_dispatch_plan(issue, run_id="abc123", workspace_name="sb-test", settings=settings)
-    assert plan.command[0:2] == ["agent", "-p"]
-    assert "Add healthz" in plan.command[2]
-    assert plan.template == "dkai-agent"
-    assert plan.rich_parameters["cursor_api_key"] == "sk-cursor-test"
-    assert plan.rich_parameters["cursor_worker_git_url"] == issue.clone_url
+    settings = Settings(verify_command="make verify", coder_template="slashbay-worker")
+    plan = build_dispatch_plan(issue, run_id="abc123", workspace_name="w1", settings=settings)
+    assert plan.command[0:2] == ["slashbay-worker", "run"]
+    assert plan.verify_command == "make verify"
+    assert plan.template == "slashbay-worker"
+    assert "cursor_api_key" not in plan.rich_parameters
     assert plan.env["SLASHBAY_DISPATCH"] == "1"
     assert plan.env["SLASHBAY_RUN_ID"] == "abc123"
+    assert plan.env["SLASHBAY_VERIFY_COMMAND"] == "make verify"
+    assert "MUST run `make verify`" in plan.env["SLASHBAY_PROMPT"]

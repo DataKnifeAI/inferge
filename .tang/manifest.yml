@@ -1,0 +1,6 @@
+# Tang adopt manifest — Slashbay RSI plane
+name: slashbay
+lang: python
+verify: make verify
+slashbay:
+  ready: true

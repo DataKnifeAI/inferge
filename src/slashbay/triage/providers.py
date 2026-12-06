@@ -26,13 +26,15 @@ Rules:
 - Do not invent secrets. Do not claim the work is finished.
 """
 
+QUEUED_FOR_WORKER = "queued for a warm worker"
+
 
 class TriageProvider(Protocol):
     async def triage(self, issue: IssueEvent) -> TriageResult: ...
 
 
 class HeuristicTriage:
-    """Deterministic fallback when OPENAI_API_KEY is unset (local / tests)."""
+    """Deterministic fallback when no LLM API key is set (local / tests)."""
 
     async def triage(self, issue: IssueEvent) -> TriageResult:
         body = (issue.body or "").strip()
@@ -75,7 +77,7 @@ class HeuristicTriage:
             {
                 "action": "actionable",
                 "start_workspace": True,
-                "comment": "queued for a warm workspace",
+                "comment": QUEUED_FOR_WORKER,
                 "confidence": 0.72,
                 "model": "heuristic",
             }
@@ -83,7 +85,7 @@ class HeuristicTriage:
 
 
 class OpenAITriage:
-    """Cheap-LLM classifier. Nano first; escalate to luna when confidence is low."""
+    """Cheap-LLM classifier over any OpenAI-compatible /v1 (OpenRouter or local)."""
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -103,7 +105,10 @@ class OpenAITriage:
     async def _complete(self, model: str, issue: IssueEvent) -> TriageResult:
         from openai import AsyncOpenAI
 
-        client = AsyncOpenAI(api_key=self._settings.openai_api_key)
+        client = AsyncOpenAI(
+            api_key=self._settings.llm_api_key,
+            base_url=self._settings.openai_base_url or None,
+        )
         user = (
             f"platform: {issue.platform}\n"
             f"repo: {issue.full_name}\n"
@@ -129,7 +134,7 @@ class OpenAITriage:
 
 
 def build_triage(settings: Settings) -> TriageProvider:
-    if settings.openai_api_key:
+    if settings.llm_api_key:
         return OpenAITriage(settings)
-    log.warning("OPENAI_API_KEY unset; using heuristic triage")
+    log.warning("OPENROUTER_API_KEY/OPENAI_API_KEY unset; using heuristic triage")
     return HeuristicTriage()

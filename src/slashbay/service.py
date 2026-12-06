@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 
+from slashbay.board.models import CardCreate
+from slashbay.board.service import BoardService
 from slashbay.config import Settings
 from slashbay.jobs.queue import JobsQueue, issue_ref
 from slashbay.state.models import Run, RunStatus
@@ -18,7 +20,7 @@ LABEL = {
     TriageAction.skip: "slashbay:skipped",
 }
 
-QUEUED_COMMENT = "queued for a warm workspace"
+QUEUED_COMMENT = "queued for a warm worker"
 
 
 class Herald:
@@ -29,12 +31,14 @@ class Herald:
         triage: TriageProvider,
         publisher,
         queue: JobsQueue,
+        board: BoardService | None = None,
     ) -> None:
         self.settings = settings
         self.store = store
         self.triage = triage
         self.publisher = publisher
         self.queue = queue
+        self.board = board
 
     async def handle(self, issue: IssueEvent | None, *, delivery_id: str = "") -> Run | None:
         if issue is None:
@@ -67,11 +71,33 @@ class Herald:
         elif result.action is TriageAction.needs_info:
             run.status = RunStatus.needs_info
         elif result.start_workspace or result.action is TriageAction.actionable:
+            self._scout_idea(issue)
             run = await self.queue.enqueue(run, issue)
 
         self.store.put(run)
         await self._publish(issue, run)
         return self.store.put(run)
+
+    def _scout_idea(self, issue: IssueEvent) -> None:
+        """Forge scout: actionable issues become Ideas (steerer still promotes Ready)."""
+        if self.board is None:
+            return
+        try:
+            card = self.board.create(
+                CardCreate(
+                    title=issue.title.strip() or f"{issue.full_name}#{issue.number}",
+                    outcome=(issue.body or "")[:2000],
+                    repo=issue.full_name,
+                    acceptance="",
+                    priority=3,
+                    source="forge",
+                    issue_url=issue.url,
+                    links={"platform": issue.platform},
+                )
+            )
+            log.info("board idea from forge card=%s issue=%s", card.id, issue.url)
+        except Exception:  # noqa: BLE001 — scout must not break intake
+            log.exception("board scout failed for %s", issue.url)
 
     async def _publish(self, issue: IssueEvent, run: Run) -> None:
         if run.status is RunStatus.ignored:
