@@ -41,6 +41,12 @@ class CompleteBody(BaseModel):
     verify_ok: bool | None = None
     verify_output: str | None = None
     verify_command: str | None = None
+    worker: str | None = None
+    workspace: str | None = None
+
+    def worker_name(self) -> str | None:
+        name = (self.worker or self.workspace or "").strip()
+        return name or None
 
     @model_validator(mode="after")
     def _ok_implies_verify_reported(self) -> CompleteBody:

@@ -43,11 +43,11 @@ class Herald:
     async def handle(self, issue: IssueEvent | None, *, delivery_id: str = "") -> Run | None:
         if issue is None:
             return None
-        existing = self.queue.existing(delivery_id=delivery_id, issue_key=issue_ref(issue).key)
-        if existing is not None:
-            return existing
+        run = self.queue.reserve(Run(issue=issue_ref(issue), delivery_id=delivery_id))
+        # Another delivery already reserved / finished this issue.
+        if run.status not in {RunStatus.received}:
+            return run
 
-        run = Run(issue=issue_ref(issue), delivery_id=delivery_id)
         if not repo_allowed(issue.full_name, self.settings.allowlist_patterns()):
             run.status = RunStatus.ignored
             run.error = f"repo {issue.full_name} not allowlisted"
@@ -63,6 +63,13 @@ class Herald:
             return self.store.put(run)
 
         result = await self.triage.triage(issue)
+        # Retries during triage should hit the reserved row, not insert a twin.
+        again = self.queue.existing(delivery_id=delivery_id, issue_key=run.issue.key)
+        if again is not None and again.id != run.id:
+            return again
+        if again is not None and again.status is not RunStatus.received:
+            return again
+
         run.triage = result
         run.status = RunStatus.triaged
 

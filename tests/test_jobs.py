@@ -8,9 +8,9 @@ from fastapi.testclient import TestClient
 from slashbay.app import create_app
 from slashbay.config import Settings
 from slashbay.jobs.models import CompleteBody, ProgressBody
-from slashbay.jobs.queue import JobsQueue
+from slashbay.jobs.queue import JobsQueue, issue_ref
 from slashbay.service import Herald
-from slashbay.state.models import RunStatus
+from slashbay.state.models import Run, RunStatus
 from slashbay.state.store import MemoryStore
 from slashbay.triage.providers import HeuristicTriage
 from slashbay.webhooks.events import IssueEvent
@@ -176,13 +176,19 @@ def test_complete_ok_requires_verify() -> None:
     bad = client.post(
         f"/v1/jobs/{job_id}/complete",
         headers=_auth(),
-        json={"ok": True, "summary": "shipped"},
+        json={"ok": True, "summary": "shipped", "worker": "w1"},
     )
     assert bad.status_code == 400
     good = client.post(
         f"/v1/jobs/{job_id}/complete",
         headers=_auth(),
-        json={"ok": True, "summary": "shipped", "verify_ok": True, "verify_output": "ok"},
+        json={
+            "ok": True,
+            "summary": "shipped",
+            "verify_ok": True,
+            "verify_output": "ok",
+            "worker": "w1",
+        },
     )
     assert good.status_code == 200
     assert good.json()["status"] == "done"
@@ -196,7 +202,7 @@ def test_complete_failure_without_verify_ok() -> None:
     response = client.post(
         f"/v1/jobs/{job_id}/complete",
         headers=_auth(),
-        json={"ok": False, "error": "boom"},
+        json={"ok": False, "error": "boom", "worker": "w1"},
     )
     assert response.status_code == 200
     assert response.json()["status"] == "failed"
@@ -225,8 +231,10 @@ async def test_progress_claimed_comments_once() -> None:
     assert claimed_comments == ["claimed by warm-alpha"]
 
     before = len(publisher.comments)
-    await queue.progress(job.id, ProgressBody(status="cloning"))
-    await queue.progress(job.id, ProgressBody(status="agent_running"))
+    await queue.progress(job.id, ProgressBody(status="cloning", worker="warm-alpha"))
+    await queue.progress(
+        job.id, ProgressBody(status="agent_running", worker="warm-alpha")
+    )
     assert len(publisher.comments) == before
 
 
@@ -270,5 +278,43 @@ async def test_complete_rejects_ok_without_verify() -> None:
     job = await queue.claim("w1")
     assert job is not None
     with pytest.raises(Exception) as exc:
-        await queue.complete(job.id, CompleteBody(ok=True, summary="nope"))
+        await queue.complete(job.id, CompleteBody(ok=True, summary="nope", worker="w1"))
     assert "verify_ok" in str(exc.value.detail)
+
+
+@pytest.mark.asyncio
+async def test_progress_rejects_terminal_and_wrong_worker() -> None:
+    publisher = RecordingPublisher()
+    settings = _settings()
+    store = MemoryStore()
+    queue = JobsQueue(settings, store, publisher)
+    herald = Herald(settings, store, HeuristicTriage(), publisher, queue)
+    await herald.handle(_actionable_issue(), delivery_id="d-lifecycle")
+    job = await queue.claim("owner")
+    assert job is not None
+
+    with pytest.raises(Exception) as wrong:
+        await queue.progress(
+            job.id, ProgressBody(status="cloning", worker="intruder")
+        )
+    assert wrong.value.status_code == 403
+
+    await queue.complete(
+        job.id,
+        CompleteBody(ok=True, summary="done", verify_ok=True, worker="owner"),
+    )
+    with pytest.raises(Exception) as terminal:
+        await queue.progress(job.id, ProgressBody(status="cloning", worker="owner"))
+    assert terminal.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_reserve_dedups_delivery_before_triage() -> None:
+    publisher = RecordingPublisher()
+    settings = _settings()
+    store = MemoryStore()
+    queue = JobsQueue(settings, store, publisher)
+    first = queue.reserve(Run(issue=issue_ref(_actionable_issue()), delivery_id="d-race"))
+    second = queue.reserve(Run(issue=issue_ref(_actionable_issue()), delivery_id="d-race"))
+    assert first.id == second.id
+    assert first.status is RunStatus.received

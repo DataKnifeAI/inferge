@@ -48,7 +48,13 @@ class SlashbayClient:
         verify_output: str | None = None,
         verify_command: str | None = None,
     ) -> None:
-        body: dict[str, Any] = {"ok": ok, "summary": summary, "error": error, "mr_url": mr_url}
+        body: dict[str, Any] = {
+            "ok": ok,
+            "summary": summary,
+            "error": error,
+            "mr_url": mr_url,
+            "worker": self.worker,
+        }
         if verify_ok is not None:
             body["verify_ok"] = verify_ok
         if verify_output is not None:

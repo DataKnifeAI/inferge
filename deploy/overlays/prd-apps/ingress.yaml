@@ -16,6 +16,9 @@ metadata:
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
 spec:
   ingressClassName: nginx
+  tls:
+    - hosts:
+        - slashbay.dataknife.net
   rules:
     - host: slashbay.dataknife.net
       http:

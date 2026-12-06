@@ -10,13 +10,21 @@ from slashbay.coder.client import CoderClient, CoderError
 from slashbay.config import Settings
 from slashbay.dispatch.contract import DispatchPlan, build_dispatch_plan
 from slashbay.jobs.models import CompleteBody, JobView, ProgressBody
-from slashbay.state.models import IssueRef, Run, RunStatus, WorkspaceRef
+from slashbay.state.models import IN_FLIGHT, IssueRef, Run, RunStatus, WorkspaceRef
 from slashbay.state.store import Store
 from slashbay.webhooks.events import IssueEvent
 
 log = logging.getLogger(__name__)
 
 _HEARTBEATS = {"cloning", "agent_running"}
+_TERMINAL = {
+    RunStatus.done,
+    RunStatus.failed,
+    RunStatus.ignored,
+    RunStatus.skipped,
+    RunStatus.needs_info,
+    RunStatus.commented,
+}
 
 
 def snapshot_issue(issue: IssueEvent) -> dict[str, object]:
@@ -87,6 +95,15 @@ class JobsQueue:
                 return found
         return self.store.get_active_by_issue_key(issue_key)
 
+    def reserve(self, run: Run) -> Run:
+        """Persist delivery/issue reservation before slow triage (dedup under lock)."""
+        with self._lock:
+            existing = self.existing(delivery_id=run.delivery_id, issue_key=run.issue.key)
+            if existing is not None:
+                return existing
+            run.status = RunStatus.received
+            return self.store.put(run)
+
     async def enqueue(self, run: Run, issue: IssueEvent) -> Run:
         with self._lock:
             existing = self.existing(delivery_id=run.delivery_id, issue_key=run.issue.key)
@@ -138,7 +155,7 @@ class JobsQueue:
 
     async def progress(self, job_id: str, body: ProgressBody) -> Run:
         with self._lock:
-            run = self._require(job_id)
+            run = self._require_active_claim(job_id, body.worker_name())
             worker = body.worker_name() or run.claimed_by
             if body.status == "failed":
                 run.status = RunStatus.failed
@@ -196,7 +213,7 @@ class JobsQueue:
             )
 
         with self._lock:
-            run = self._require(job_id)
+            run = self._require_active_claim(job_id, body.worker_name())
             if body.mr_url:
                 run.extra["mr_url"] = body.mr_url
             run.extra["verify"] = {
@@ -263,6 +280,29 @@ class JobsQueue:
             raise HTTPException(status_code=404, detail="job not found")
         return run
 
+    def _require_active_claim(self, job_id: str, worker: str | None) -> Run:
+        run = self._require(job_id)
+        if run.status in _TERMINAL:
+            raise HTTPException(
+                status_code=409,
+                detail=f"job is terminal ({run.status})",
+            )
+        if run.status not in IN_FLIGHT and run.status is not RunStatus.queued:
+            raise HTTPException(
+                status_code=409,
+                detail=f"job not in claimable lifecycle ({run.status})",
+            )
+        if not run.claimed_by:
+            raise HTTPException(status_code=409, detail="job not claimed")
+        if not worker:
+            raise HTTPException(status_code=400, detail="worker required")
+        if worker != run.claimed_by:
+            raise HTTPException(
+                status_code=403,
+                detail="worker does not hold this job claim",
+            )
+        return run
+
     async def _comment_once(
         self,
         run: Run,
@@ -270,15 +310,21 @@ class JobsQueue:
         body: str,
         labels: list[str] | None = None,
     ) -> None:
-        if key in run.commented_keys():
-            return
-        issue = issue_event_from_run(run)
+        with self._lock:
+            fresh = self.store.get(run.id) or run
+            if key in fresh.commented_keys():
+                return
+            issue = issue_event_from_run(fresh)
         if body:
             await self.publisher.comment(issue, body)
         if labels:
             await self.publisher.label(issue, labels)
-        run.mark_commented(key)
-        self.store.put(run)
+        with self._lock:
+            fresh = self.store.get(run.id) or run
+            if key in fresh.commented_keys():
+                return
+            fresh.mark_commented(key)
+            self.store.put(fresh)
 
 
 def issue_ref(issue: IssueEvent) -> IssueRef:
