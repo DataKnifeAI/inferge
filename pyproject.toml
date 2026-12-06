@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "slashbay"
 version = "0.1.0"
-description = "Issue webhook intake, cheap-LLM triage, Coder berth, and coding-agent dispatch for DataKnifeAI."
+description = "DataKnifeAI RSI plane: issue herald, work board, and warm-worker pull queue."
 readme = "README.md"
 requires-python = ">=3.12"
 license = {text = "Apache-2.0"}
 authors = [
     {name = "DataKnifeAI"},
 ]
-keywords = ["agents", "control-plane", "coder", "github", "gitlab", "automation"]
+keywords = ["agents", "rsi", "control-plane", "github", "gitlab", "automation"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Web Environment",
@@ -39,6 +39,9 @@ dev = [
     "pytest-asyncio>=0.24.0",
     "ruff>=0.7.0",
 ]
+postgres = [
+    "psycopg[binary]>=3.2.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/DataKnifeAI/slashbay"
@@ -47,6 +50,11 @@ Issues = "https://github.com/DataKnifeAI/slashbay/issues"
 
 [project.scripts]
 slashbay = "slashbay.__main__:main"
+slashbay-worker = "slashbay.worker.cli:main"
+slashbay-mcp = "slashbay.mcp_server:main"
+
+[tool.setuptools.package-data]
+slashbay = ["static/*"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

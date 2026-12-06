@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: slashbay-config
+  namespace: slashbay
+  labels:
+    app: slashbay
+    app.kubernetes.io/name: slashbay
+data:
+  SLASHBAY_DRY_RUN: "true"
+  SLASHBAY_STATE_DSN: "sqlite:////data/slashbay.db"
+  SLASHBAY_URL: "https://slashbay.dataknife.net"
+  SLASHBAY_JOB_LEASE_SECONDS: "900"
+  SLASHBAY_REPO_ALLOWLIST: "DataKnifeAI/*"
+  SLASHBAY_TRIGGER_EVENTS: "opened,reopened"
+  SLASHBAY_MAX_CONCURRENT: "3"
+  OPENAI_BASE_URL: "https://openrouter.ai/api/v1"
+  SLASHBAY_TRIAGE_MODEL: "openrouter/auto"
+  SLASHBAY_TRIAGE_ESCALATE_MODEL: "anthropic/claude-sonnet-4"
+  SLASHBAY_TRIAGE_ESCALATE_BELOW: "0.7"
+  SLASHBAY_REQUIRE_VERIFY_ON_COMPLETE: "true"
+  SLASHBAY_VERIFY_COMMAND: "make verify"
+  SLASHBAY_ACT_MODEL: "openrouter/auto"
+  SLASHBAY_ACT_MAX_TURNS: "12"
+  # Optional legacy Coder list/health — not on RSI critical path
+  CODER_ACCESS_URL: ""
+  CODER_TEMPLATE: "slashbay-worker"
+  CODER_WORKSPACE_OWNER: "me"
+  GITHUB_API_URL: "https://api.github.com"
+  GITLAB_API_URL: "https://gitlab.com/api/v4"

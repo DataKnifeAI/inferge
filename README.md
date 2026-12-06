@@ -1,123 +1,175 @@
 # Slashbay
 
-**Slashbay** — DataKnifeAI’s issue-webhook herald: issues dock here, cheap-LLM triage decides if they are work, and a Coder workspace is berthed for a coding agent.
+**Slashbay** — DataKnifeAI’s RSI plane: issue herald, **internal work board**, and warm-worker pull queue.
 
-Slashbay owns **intake, classification, berth, and dispatch** for internal DataKnifeAI repositories. It is not a resold Cursor service. Cursor CLI is a coding worker we dispatch into, not the product identity.
+Humans and agents share one board (Ideas → Ready → … → Done). Warm lightweight **`slashbay-worker`** processes claim Ready/queued work, must pass **`make verify`**, then report. Cursor and Coder are **not** on the critical path.
 
 | Sibling | Role vs Slashbay |
 |---------|------------------|
-| **[helmrail](https://github.com/DataKnifeAI/helmrail)** | Future Kubernetes fleet control plane (classes, sandboxes, on-demand workers). Slashbay is today’s herald on Coder; Helmrail is the longer-term control rail. |
-| **[fleetshade](https://github.com/DataKnifeAI/fleetshade)** | Observe-only fleet status board. Slashbay acts; Fleetshade watches. |
+| **[tang](https://github.com/DataKnifeAI/tang)** | Verify contract (`make verify` / packs) |
+| **[fleetshade](https://github.com/DataKnifeAI/fleetshade)** | Observe-only fleet health (does not steer) |
+| **[coldberth](https://github.com/DataKnifeAI/coldberth)** | Local vLLM later (`OPENAI_BASE_URL`) |
+| **[helmrail](https://github.com/DataKnifeAI/helmrail)** | Future k8s fleet control (not required yet) |
 
 ## What it does
 
 1. Receive GitHub / GitLab **issue** webhooks
-2. Cheap-LLM triage (OpenAI `gpt-5-nano`, escalate to `gpt-5.6-luna` when confidence is below 0.7)
-3. If actionable: create/start a Coder workspace from the **`dkai-agent`** template
-4. Dispatch coding via Cursor CLI (`agent -p`) **inside that workspace**
-5. Comment and label the issue
+2. Cheap-LLM triage over OpenAI-compatible **`/v1`** (OpenRouter now → Coldberth/vLLM later)
+3. If actionable: **enqueue** a job, comment “queued for a warm worker”, label `slashbay:queued`
+4. Warm **`slashbay-worker`** processes **claim** the job (`GET /v1/jobs/claim?worker=…`)
+5. Workers run a coding turn, then **`make verify` / `tang verify`** — `complete ok=true` requires `verify_ok=true`
+6. Work board API for Ideas / Ready / Claimed / Verify / Review / Learn / Done
 
 ```mermaid
 flowchart TD
     GH[GitHub issue webhook] --> SB[Slashbay FastAPI]
     GL[GitLab issue webhook] --> SB
+    H[Human / scout] -->|POST /v1/board/cards| BOARD[Work board]
     SB --> V[Verify signature / token]
     V --> A[Allowlist org/repo]
-    A --> T[Triage gpt-5-nano]
-    T -->|confidence below 0.7| L[Escalate gpt-5.6-luna]
+    A --> T[Triage OpenRouter /v1]
     T --> D{action}
-    L --> D
     D -->|skip / needs_info| C[Comment + label]
-    D -->|actionable| CW[Coder create/start dkai-agent]
-    CW --> P["Dispatch agent -p in workspace"]
-    P --> C
-    C --> ISS[Issue thread]
+    D -->|actionable| Q[Enqueue job]
+    Q --> C
+    BOARD -->|promote Ready| READY[Ready cards]
+    W1[Warm slashbay-worker] -->|GET /v1/jobs/claim| Q
+    W2[Warm slashbay-worker] -->|GET /v1/board/claim| READY
+    W1 -->|verify + complete| SB
+    W2 -->|act / verify| SB
 ```
 
-## Integrations (reuse, do not copy)
+## Warm workers
 
-| Repo | Why Slashbay talks to it |
-|------|--------------------------|
-| [coder-templates](https://github.com/DataKnifeAI/coder-templates) (`dkai-agent`) | Workspace template: Cursor CLI, tool PVC, `cursor_api_key` |
-| [agent-workspace](https://github.com/DataKnifeAI/agent-workspace) | Default Cloud Agent / skills baseline the template can clone |
-| [agent-skills](https://github.com/DataKnifeAI/agent-skills) | Shared skills installed in those workspaces |
-| [gitops-dev](https://github.com/DataKnifeAI/gitops-dev) | Coder platform delivery |
-| [rancher-deploy](https://github.com/DataKnifeAI/rancher-deploy) | Clusters the workspaces run on |
-| [helmrail](https://github.com/DataKnifeAI/helmrail) | Future K8s fleet (not a runtime dependency today) |
-| [fleetshade](https://github.com/DataKnifeAI/fleetshade) | Observe-only dashboard |
+Run 2–N always-on workers (k8s Deployment or host process). They are **not** Coder workspaces.
 
-## Dispatch contract
+```bash
+export SLASHBAY_URL=https://slashbay.dataknife.net
+export SLASHBAY_WORKER_TOKEN=…
+export SLASHBAY_WORKER_NAME=worker-1
+# Optional LLM for future coding turns:
+export OPENAI_BASE_URL=https://openrouter.ai/api/v1
+export OPENROUTER_API_KEY=…
 
-Slashbay does **not** invent a Cursor worker pool. One named human seat, on-demand:
+slashbay-worker run
+# or one-shot:
+slashbay-worker run --once
+```
 
-- Coder rich parameters: `cursor_api_key`, optional `cursor_worker_git_url` (issue repo, or `SLASHBAY_WORKSPACE_GIT_URL`)
-- Workspace env: `SLASHBAY_DISPATCH=1`, `SLASHBAY_RUN_ID`, `SLASHBAY_ISSUE_URL`, `SLASHBAY_PROMPT`
-- Command after the workspace is Started: `agent -p "$SLASHBAY_PROMPT"` (via `coder ssh` or a `dkai-agent` startup hook — request the hook in coder-templates if missing)
-- Cap: `SLASHBAY_MAX_CONCURRENT` (2–5)
+Dispatch command in the job payload:
 
-See `src/slashbay/dispatch/contract.py`.
+```text
+slashbay-worker run --run-id <id>
+```
 
-## Cursor seat (internal)
+## Work board
 
-- Cursor CLI is the **coding worker**, not the classifier
-- One paid human user API key, suggested name **`dataknife-coder-issue-bot`**
-- 2–5 concurrent jobs, on-demand usage on that seat
-- Do **not** share one Pro key across a farm; do **not** create dummy bot seats
-- Internal DataKnifeAI repos only
+| Method | Path | Result |
+|--------|------|--------|
+| `GET` | `/v1/board/cards` | List cards (`?column=Ready`) |
+| `POST` | `/v1/board/cards` | Create Idea |
+| `POST` | `/v1/board/cards/{id}/promote` | Ideas → Ready (needs acceptance, repo, verify_path) |
+| `POST` | `/v1/board/cards/{id}/hold` | Back to Ideas |
+| `POST` | `/v1/board/cards/{id}/cancel` | Mark Done/cancelled |
+| `GET` | `/v1/board/claim?worker=` | Claim next Ready card **and** enqueue a job (`{card, job}`) |
+
+Columns: **Ideas → Ready → Claimed → Verify → Review → Learn → Done**.
+
+Scouts post Ideas only. A steerer (human or agent) promotes to Ready when acceptance + repo + verify path exist.
+
+## Jobs API
+
+Bearer `SLASHBAY_WORKER_TOKEN`.
+
+| Method | Path | Result |
+|--------|------|--------|
+| `GET` | `/v1/jobs/claim?worker=<name>` | **200** job or **204** |
+| `POST` | `/v1/jobs/{id}/progress` | `{status, detail?, mr_url?, worker?}` |
+| `POST` | `/v1/jobs/{id}/complete` | `{ok, summary?, mr_url?, error?, verify_ok?, verify_output?}` |
+
+Legacy `?workspace=` still accepted as an alias for `worker`.
+
+Successful complete **requires** `verify_ok: true` when `SLASHBAY_REQUIRE_VERIFY_ON_COMPLETE=true` (default).
 
 ## Configure
 
-Copy [`.env.example`](.env.example) to `.env`. Secrets never go in git.
+Copy [`.env.example`](.env.example) to `.env`.
 
 | Variable | Purpose |
 |----------|---------|
-| `OPENAI_API_KEY` | Triage only. Unset → heuristic classifier (local/dev) |
-| `CURSOR_API_KEY` | Injected into the Coder workspace as `cursor_api_key` |
-| `GITHUB_WEBHOOK_SECRET` | HMAC for `X-Hub-Signature-256` |
-| `GITLAB_WEBHOOK_TOKEN` | Shared token for `X-Gitlab-Token` |
-| `CODER_ACCESS_URL` / `CODER_TOKEN` / `CODER_TEMPLATE` | Berth `dkai-agent` (default template name) |
-| `SLASHBAY_REPO_ALLOWLIST` | `owner/name` or `owner/*` |
-| `SLASHBAY_DRY_RUN` | Default `true`: no Coder or issue API calls |
+| `OPENROUTER_API_KEY` / `OPENAI_API_KEY` | Triage LLM key (OpenRouter preferred) |
+| `OPENAI_BASE_URL` | Default `https://openrouter.ai/api/v1` — point at Coldberth later |
+| `SLASHBAY_TRIAGE_MODEL` | Default `openrouter/auto` |
+| `SLASHBAY_REQUIRE_VERIFY_ON_COMPLETE` | Default `true` |
+| `SLASHBAY_VERIFY_COMMAND` | Default `make verify` |
+| `SLASHBAY_WORKER_TOKEN` | Bearer for jobs + board claim |
+| `SLASHBAY_DRY_RUN` | Default `true`: no issue API writes |
 
-Point GitHub/GitLab webhooks at:
-
-- `POST /webhooks/github` (issues)
-- `POST /webhooks/gitlab` (Issue Hook)
-- `GET /healthz`
+Unset LLM keys → heuristic triage (local/tests).
 
 ## Local run
-
-Python 3.12+:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 make install
-cp .env.example .env   # set webhook secrets at minimum
+cp .env.example .env
 make test
 make run               # http://127.0.0.1:8080/healthz
 ```
 
-Docker:
+## Deploy
 
-```bash
-cp .env.example .env
-docker compose up --build
+GitHub is source of truth. GitLab is the Harbor build mirror only.
+
+```mermaid
+flowchart LR
+    GH[GitHub DataKnifeAI/slashbay] -->|mirror push| GL[GitLab dk-raas/dkai/agents/slashbay]
+    GL -->|BuildKit| H[Harbor library/slashbay]
+    H --> GO[gitops-dev slashbay/overlays/prd-apps]
+    GO -->|Fleet| K[prd-apps ns/slashbay]
 ```
+
+Keep **replicas=1** while state is SQLite. Coder remains optional human tooling — not required for RSI workers.
 
 ## Layout
 
 ```
 src/slashbay/
-  app.py           # FastAPI: /healthz + webhooks
-  service.py       # allowlist → triage → berth → comment
+  app.py           # FastAPI: health + webhooks + jobs + board
+  board/           # Ideas→Done steer surface
+  worker/          # slashbay-worker claim/verify loop
+  jobs/            # claim / progress / complete queue
+  triage/          # OpenRouter-compatible classifier
+  dispatch/        # warm-worker job payload
   webhooks/        # signature checks + event parse
-  triage/          # structured {action, start_workspace, comment, confidence}
-  coder/           # Coder API client (create/start)
-  dispatch/        # agent -p contract
-  state/           # issue ↔ run ↔ workspace (memory or sqlite)
   comments/        # GitHub/GitLab write-back
+  coder/           # optional list/health only
 ```
+
+## Board UI + MCP
+
+- UI: `GET /board` (static kanban over the board API)
+- MCP stdio: `slashbay-mcp` (tools: `board_list`, `board_create_idea`, `board_promote`, `board_hold`)
+
+## Worker image
+
+```bash
+docker build -f Dockerfile.worker -t harbor.dataknife.net/library/slashbay-worker:latest .
+```
+
+Deploy overlay includes `worker-deployment.yaml` (2 replicas). Set `OPENROUTER_API_KEY` + `SLASHBAY_WORKER_TOKEN` in `slashbay-secrets`.
+
+## Status vs plan
+
+| Phase | Status |
+|-------|--------|
+| P0 OpenRouter base_url + verify gate + worker dispatch | **in tree** |
+| P1 board API + UI + MCP + coding turn + worker Deployment | **in tree** |
+| P1 Idea scouts (forge → Ideas) | **in tree** |
+| P2 learner → Learn cards + harden job enqueue (budgeted) | **in tree** (worker opens the check PR) |
+| P1 scouts API (`/v1/scouts/{ci,pulseblade,tang}/ideas`) | **in tree** |
+| P3 Postgres DSN + self-host `/v1` | config-ready (`postgresql://…`, `OPENAI_BASE_URL`) |
 
 ## License
 

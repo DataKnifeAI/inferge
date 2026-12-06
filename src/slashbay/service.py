@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import logging
 
-from slashbay.coder.client import CoderClient, CoderError, workspace_name
+from slashbay.board.models import CardCreate
+from slashbay.board.service import BoardService
 from slashbay.config import Settings
-from slashbay.dispatch.contract import DispatchPlan, build_dispatch_plan
-from slashbay.state.models import IssueRef, Run, RunStatus, WorkspaceRef
+from slashbay.jobs.queue import JobsQueue, issue_ref
+from slashbay.state.models import Run, RunStatus
 from slashbay.state.store import Store
 from slashbay.triage.models import TriageAction
 from slashbay.triage.providers import TriageProvider
@@ -19,6 +20,8 @@ LABEL = {
     TriageAction.skip: "slashbay:skipped",
 }
 
+QUEUED_COMMENT = "queued for a warm worker"
+
 
 class Herald:
     def __init__(
@@ -27,26 +30,24 @@ class Herald:
         store: Store,
         triage: TriageProvider,
         publisher,
-        coder: CoderClient | None = None,
+        queue: JobsQueue,
+        board: BoardService | None = None,
     ) -> None:
         self.settings = settings
         self.store = store
         self.triage = triage
         self.publisher = publisher
-        self.coder = coder
+        self.queue = queue
+        self.board = board
 
-    async def handle(self, issue: IssueEvent | None) -> Run | None:
+    async def handle(self, issue: IssueEvent | None, *, delivery_id: str = "") -> Run | None:
         if issue is None:
             return None
-        run = Run(
-            issue=IssueRef(
-                platform=issue.platform,
-                owner=issue.owner,
-                repo=issue.repo,
-                number=issue.number,
-                url=issue.url,
-            )
-        )
+        run = self.queue.reserve(Run(issue=issue_ref(issue), delivery_id=delivery_id))
+        # Another delivery already reserved / finished this issue.
+        if run.status not in {RunStatus.received}:
+            return run
+
         if not repo_allowed(issue.full_name, self.settings.allowlist_patterns()):
             run.status = RunStatus.ignored
             run.error = f"repo {issue.full_name} not allowlisted"
@@ -62,73 +63,73 @@ class Herald:
             return self.store.put(run)
 
         result = await self.triage.triage(issue)
+        # Retries during triage should hit the reserved row, not insert a twin.
+        again = self.queue.existing(delivery_id=delivery_id, issue_key=run.issue.key)
+        if again is not None and again.id != run.id:
+            return again
+        if again is not None and again.status is not RunStatus.received:
+            return again
+
         run.triage = result
         run.status = RunStatus.triaged
-        self.store.put(run)
 
         if result.action is TriageAction.skip:
             run.status = RunStatus.skipped
         elif result.action is TriageAction.needs_info:
             run.status = RunStatus.needs_info
-        elif result.start_workspace:
-            if self.store.count_active() > self.settings.max_concurrent:
-                run.status = RunStatus.failed
-                run.error = "max concurrent workspaces reached"
-            else:
-                run = await self._berth(run, issue)
+        elif result.start_workspace or result.action is TriageAction.actionable:
+            self._scout_idea(issue)
+            run = await self.queue.enqueue(run, issue)
 
         self.store.put(run)
         await self._publish(issue, run)
         return self.store.put(run)
 
-    async def _berth(self, run: Run, issue: IssueEvent) -> Run:
-        name = workspace_name(issue.owner, issue.repo, issue.number, run.id)
-        plan: DispatchPlan = build_dispatch_plan(
-            issue, run_id=run.id, workspace_name=name, settings=self.settings
-        )
-        run.extra["dispatch"] = plan.model_dump()
-        if self.settings.dry_run or self.coder is None:
-            run.status = RunStatus.running
-            run.workspace = WorkspaceRef(
-                id="dry-run",
-                name=name,
-                template=plan.template,
-                status="dry-run",
-            )
-            return run
-        run.status = RunStatus.berthing
-        self.store.put(run)
+    def _scout_idea(self, issue: IssueEvent) -> None:
+        """Forge scout: actionable issues become Ideas (steerer still promotes Ready)."""
+        if self.board is None:
+            return
         try:
-            created = await self.coder.create_workspace(
-                name=name, rich_parameters=plan.rich_parameters
+            card = self.board.create(
+                CardCreate(
+                    title=issue.title.strip() or f"{issue.full_name}#{issue.number}",
+                    outcome=(issue.body or "")[:2000],
+                    repo=issue.full_name,
+                    acceptance="",
+                    priority=3,
+                    source="forge",
+                    issue_url=issue.url,
+                    links={"platform": issue.platform},
+                )
             )
-            started = await self.coder.start_workspace(created.id)
-            run.workspace = WorkspaceRef(
-                id=started.id or created.id,
-                name=started.name or created.name,
-                template=plan.template,
-                status=started.status,
-                url=started.url,
-            )
-            run.status = RunStatus.running
-        except CoderError as exc:
-            log.exception("coder berth failed")
-            run.status = RunStatus.failed
-            run.error = str(exc)
-        return run
+            log.info("board idea from forge card=%s issue=%s", card.id, issue.url)
+        except Exception:  # noqa: BLE001 — scout must not break intake
+            log.exception("board scout failed for %s", issue.url)
 
     async def _publish(self, issue: IssueEvent, run: Run) -> None:
         if run.status is RunStatus.ignored:
             return
-        comment = (run.triage.comment if run.triage else "") or run.error
-        if run.workspace and run.workspace.url:
-            comment = f"{comment}\n\nWorkspace: {run.workspace.url}"
+        if run.status is RunStatus.queued:
+            comment = QUEUED_COMMENT
+            if "queued" in run.commented_keys():
+                return
+        else:
+            comment = (run.triage.comment if run.triage else "") or run.error
         if comment:
             await self.publisher.comment(issue, comment)
+            if run.status is RunStatus.queued:
+                run.mark_commented("queued")
         label = LABEL.get(run.triage.action) if run.triage else None
         if run.status is RunStatus.failed:
             label = "slashbay:failed"
         if label:
             await self.publisher.label(issue, [label])
-        if run.status not in {RunStatus.failed, RunStatus.berthing, RunStatus.running}:
+        if run.status not in {
+            RunStatus.failed,
+            RunStatus.queued,
+            RunStatus.claimed,
+            RunStatus.cloning,
+            RunStatus.agent_running,
+            RunStatus.done,
+        }:
             run.status = RunStatus.commented
