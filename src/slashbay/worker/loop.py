@@ -134,6 +134,11 @@ def poll_forever(
 ) -> None:
     log.info("slashbay-worker starting worker=%s", client.worker)
     while True:
-        worked = run_once(client)
+        try:
+            worked = run_once(client)
+        except Exception:  # noqa: BLE001 — stay warm through API blips
+            log.exception("slashbay-worker poll failed; retrying")
+            time.sleep(idle_sleep)
+            continue
         if not worked:
             time.sleep(idle_sleep)

@@ -3,7 +3,6 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 from typing import Protocol
-from urllib.parse import urlparse
 
 from slashbay.board.models import BoardColumn, Card
 
@@ -120,19 +119,12 @@ def build_board_store(state_dsn: str) -> BoardStore:
     if state_dsn.startswith("memory:"):
         return MemoryBoardStore()
     if state_dsn.startswith("sqlite:"):
-        parsed = urlparse(state_dsn)
-        # sqlite:///./slashbay.db → path; share file, separate table
-        path = parsed.path
-        if path.startswith("/") and parsed.netloc in ("", "."):
-            # sqlite:///./foo → /./foo on some parsers; normalize
-            path = path.lstrip("/")
-            if path.startswith("./"):
-                path = path[2:]
-            elif path.startswith("."):
-                path = path[1:].lstrip("/") or path
+        # Match build_store: sqlite:////data/x.db → /data/x.db (keep absolute).
+        path = state_dsn.removeprefix("sqlite:///")
+        if path.startswith("./"):
+            path = path[2:]
         if not path:
             path = "slashbay.db"
-        # Prefer sibling board file next to runs DB when absolute-ish path given
         if path.endswith(".db"):
             board_path = path[:-3] + ".board.db"
         else:

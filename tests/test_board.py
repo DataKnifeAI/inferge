@@ -89,6 +89,18 @@ def test_board_create_promote_claim() -> None:
     assert empty.status_code == 204
 
 
+def test_board_store_keeps_absolute_sqlite_path(tmp_path) -> None:
+    from slashbay.board.store import SqliteBoardStore, build_board_store
+
+    db = tmp_path / "slashbay.db"
+    store = build_board_store(f"sqlite:///{db}")
+    assert isinstance(store, SqliteBoardStore)
+    assert store._path == str(tmp_path / "slashbay.board.db")
+
+    abs_store = build_board_store(f"sqlite:////{str(tmp_path).lstrip('/')}/runs.db")
+    assert abs_store._path == str(tmp_path / "runs.board.db")
+
+
 def test_board_service_promote_rules() -> None:
     svc = BoardService(MemoryBoardStore())
     card = svc.create(
