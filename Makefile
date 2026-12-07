@@ -7,7 +7,7 @@ help:
 	@echo "test        pytest"
 	@echo "lint        ruff check src tests"
 	@echo "verify      Tang-compatible gate (lint + test)"
-	@echo "run         uvicorn slashbay.app:app --reload --port 8080"
+	@echo "run         uvicorn inferge.app:app --reload --port 8080"
 	@echo "docker-up   docker compose up --build"
 	@echo "docker-down docker compose down"
 	@echo "kustomize   render deploy/overlays/prd-apps"
@@ -21,10 +21,10 @@ test:
 lint:
 	$(PYTHON) -m ruff check src tests
 
-verify: lint test ## Tang verify gate for Slashbay itself
+verify: lint test ## Tang verify gate for Inferge itself
 
 run:
-	$(PYTHON) -m uvicorn slashbay.app:app --reload --host 127.0.0.1 --port 8080
+	$(PYTHON) -m uvicorn inferge.app:app --reload --host 127.0.0.1 --port 8080
 
 docker-up:
 	docker compose up --build

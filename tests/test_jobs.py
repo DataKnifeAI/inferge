@@ -5,15 +5,15 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from slashbay.app import create_app
-from slashbay.config import Settings
-from slashbay.jobs.models import CompleteBody, ProgressBody
-from slashbay.jobs.queue import JobsQueue, issue_ref
-from slashbay.service import Herald
-from slashbay.state.models import Run, RunStatus
-from slashbay.state.store import MemoryStore
-from slashbay.triage.providers import HeuristicTriage
-from slashbay.webhooks.events import IssueEvent
+from inferge.app import create_app
+from inferge.config import Settings
+from inferge.jobs.models import CompleteBody, ProgressBody
+from inferge.jobs.queue import JobsQueue, issue_ref
+from inferge.service import Herald
+from inferge.state.models import Run, RunStatus
+from inferge.state.store import MemoryStore
+from inferge.triage.providers import HeuristicTriage
+from inferge.webhooks.events import IssueEvent
 from tests.conftest import GITHUB_SECRET, GITLAB_TOKEN, github_signature
 
 WORKER_TOKEN = "worker-test-token"
@@ -61,15 +61,15 @@ def _issue_payload() -> dict:
             "number": 7,
             "title": "Fix the webhook retry loop",
             "body": (
-                "When GitHub retries, Slashbay must not enqueue two jobs. "
+                "When GitHub retries, Inferge must not enqueue two jobs. "
                 "Deduplicate on delivery id."
             ),
-            "html_url": "https://github.com/DataKnifeAI/slashbay/issues/7",
+            "html_url": "https://github.com/DataKnifeAI/inferge/issues/7",
             "labels": [],
         },
         "repository": {
-            "full_name": "DataKnifeAI/slashbay",
-            "clone_url": "https://github.com/DataKnifeAI/slashbay.git",
+            "full_name": "DataKnifeAI/inferge",
+            "clone_url": "https://github.com/DataKnifeAI/inferge.git",
         },
     }
 
@@ -99,12 +99,12 @@ def _actionable_issue() -> IssueEvent:
         platform="github",
         action="opened",
         owner="DataKnifeAI",
-        repo="slashbay",
+        repo="inferge",
         number=11,
         title="Fix the webhook retry loop",
-        body="When GitHub retries, Slashbay must not enqueue two jobs for one issue.",
-        url="https://github.com/DataKnifeAI/slashbay/issues/11",
-        clone_url="https://github.com/DataKnifeAI/slashbay.git",
+        body="When GitHub retries, Inferge must not enqueue two jobs for one issue.",
+        url="https://github.com/DataKnifeAI/inferge/issues/11",
+        clone_url="https://github.com/DataKnifeAI/inferge.git",
     )
 
 
@@ -131,8 +131,8 @@ def test_second_claim_204() -> None:
     assert first.status_code == 200
     job = first.json()
     assert job["run_id"]
-    assert job["git_url"].endswith("slashbay.git")
-    assert job["command"][0:2] == ["slashbay-worker", "run"]
+    assert job["git_url"].endswith("inferge.git")
+    assert job["command"][0:2] == ["inferge-worker", "run"]
     assert job["verify_command"] == "make verify"
     assert "Fix the webhook retry loop" in job["prompt"]
     second = client.get("/v1/jobs/claim", params={"worker": "warm-2"}, headers=_auth())
@@ -264,7 +264,7 @@ async def test_herald_enqueues_does_not_berth() -> None:
     assert run.status is RunStatus.queued
     assert run.workspace is None
     assert "dispatch" in run.extra
-    assert run.extra["dispatch"]["command"][0:2] == ["slashbay-worker", "run"]
+    assert run.extra["dispatch"]["command"][0:2] == ["inferge-worker", "run"]
 
 
 @pytest.mark.asyncio

@@ -1,4 +1,4 @@
-# Slashbay Kubernetes manifests
+# Inferge Kubernetes manifests
 
 Kustomize tree matching [gitops-dev](https://github.com/DataKnifeAI/gitops-dev) (Coder) and [gitops-mcp](https://github.com/DataKnifeAI/gitops-mcp) (HTTP services).
 
@@ -9,13 +9,13 @@ Fleet applies **gitops-dev**, not this repo.
 | Item | Value |
 |------|--------|
 | Cluster | `prd-apps` |
-| Namespace | `slashbay` |
-| Harbor images | `harbor.dataknife.net/library/slashbay` + `…/slashbay-worker` |
-| Fleet path | `slashbay/overlays/prd-apps` in [DataKnifeAI/gitops-dev](https://github.com/DataKnifeAI/gitops-dev) |
-| In-cluster URL | `http://slashbay.slashbay.svc.cluster.local` |
-| Webhook host | `https://slashbay.dataknife.net` (nginx Ingress; needs DNS) |
+| Namespace | `inferge` |
+| Harbor images | `harbor.dataknife.net/library/inferge` + `…/inferge-worker` |
+| Fleet path | `inferge/overlays/prd-apps` in [DataKnifeAI/gitops-dev](https://github.com/DataKnifeAI/gitops-dev) |
+| In-cluster URL | `http://inferge.inferge.svc.cluster.local` |
+| Webhook host | `https://inferge.dataknife.net` (nginx Ingress; needs DNS) |
 
-Copy this tree into gitops-dev as `slashbay/` (already opened as a sibling PR when this landed). After that, bump the image tag in **gitops-dev** (`deployment.yaml`) when GitLab CI publishes a new Harbor tag.
+Copy this tree into gitops-dev as `inferge/` (already opened as a sibling PR when this landed). After that, bump the image tag in **gitops-dev** (`deployment.yaml`) when GitLab CI publishes a new Harbor tag.
 
 ## Render / apply
 

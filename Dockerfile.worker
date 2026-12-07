@@ -4,7 +4,7 @@ WORKDIR /app
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    SLASHBAY_WORKER_SKIP_ACT=false
+    INFERGE_WORKER_SKIP_ACT=false
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git make ca-certificates \
@@ -14,11 +14,11 @@ COPY pyproject.toml README.md LICENSE /app/
 COPY src/ /app/src/
 
 RUN pip install --no-cache-dir . \
-    && useradd --create-home --uid 1000 slashbay \
+    && useradd --create-home --uid 1000 inferge \
     && mkdir -p /work \
-    && chown -R slashbay:slashbay /app /work
+    && chown -R inferge:inferge /app /work
 
-USER slashbay
+USER inferge
 WORKDIR /work
 
-CMD ["slashbay-worker", "run"]
+CMD ["inferge-worker", "run"]

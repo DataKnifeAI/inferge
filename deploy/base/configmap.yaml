@@ -1,22 +1,22 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: slashbay-config
-  namespace: slashbay
+  name: inferge-config
+  namespace: inferge
   labels:
-    app: slashbay
-    app.kubernetes.io/name: slashbay
+    app: inferge
+    app.kubernetes.io/name: inferge
 data:
-  SLASHBAY_DRY_RUN: "true"
-  SLASHBAY_STATE_DSN: "sqlite:////data/slashbay.db"
-  SLASHBAY_URL: "https://slashbay.dataknife.net"
-  SLASHBAY_JOB_LEASE_SECONDS: "900"
-  SLASHBAY_REPO_ALLOWLIST: "DataKnifeAI/*"
-  SLASHBAY_TRIGGER_EVENTS: "opened,reopened"
-  SLASHBAY_MAX_CONCURRENT: "3"
-  SLASHBAY_TRIAGE_MODEL: "gpt-5-nano"
-  SLASHBAY_TRIAGE_ESCALATE_MODEL: "gpt-5.6-luna"
-  SLASHBAY_TRIAGE_ESCALATE_BELOW: "0.7"
+  INFERGE_DRY_RUN: "true"
+  INFERGE_STATE_DSN: "sqlite:////data/inferge.db"
+  INFERGE_URL: "https://inferge.dataknife.net"
+  INFERGE_JOB_LEASE_SECONDS: "900"
+  INFERGE_REPO_ALLOWLIST: "DataKnifeAI/*"
+  INFERGE_TRIGGER_EVENTS: "opened,reopened"
+  INFERGE_MAX_CONCURRENT: "3"
+  INFERGE_TRIAGE_MODEL: "gpt-5-nano"
+  INFERGE_TRIAGE_ESCALATE_MODEL: "gpt-5.6-luna"
+  INFERGE_TRIAGE_ESCALATE_BELOW: "0.7"
   CODER_ACCESS_URL: "https://coder.dataknife.net"
   CODER_TEMPLATE: "dkai-agent"
   CODER_WORKSPACE_OWNER: "me"

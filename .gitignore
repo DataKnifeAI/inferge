@@ -22,7 +22,7 @@ coverage.xml
 .env
 *.db
 *.db-journal
-slashbay.db
+inferge.db
 data/
 
 # Editors / OS

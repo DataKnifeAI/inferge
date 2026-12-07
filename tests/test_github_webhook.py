@@ -14,15 +14,15 @@ def _issue_payload(**overrides: object) -> dict:
             "number": 7,
             "title": "Fix the webhook retry loop",
             "body": (
-                "When GitHub retries, Slashbay double-berths a workspace. "
+                "When GitHub retries, Inferge double-berths a workspace. "
                 "Deduplicate on delivery id."
             ),
-            "html_url": "https://github.com/DataKnifeAI/slashbay/issues/7",
+            "html_url": "https://github.com/DataKnifeAI/inferge/issues/7",
             "labels": [],
         },
         "repository": {
-            "full_name": "DataKnifeAI/slashbay",
-            "clone_url": "https://github.com/DataKnifeAI/slashbay.git",
+            "full_name": "DataKnifeAI/inferge",
+            "clone_url": "https://github.com/DataKnifeAI/inferge.git",
         },
     }
     payload.update(overrides)

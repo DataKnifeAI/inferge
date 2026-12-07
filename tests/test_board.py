@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from slashbay.app import create_app
-from slashbay.board.models import BoardColumn, CardCreate, CardPromote
-from slashbay.board.service import BoardService
-from slashbay.board.store import MemoryBoardStore
-from slashbay.config import Settings
+from inferge.app import create_app
+from inferge.board.models import BoardColumn, CardCreate, CardPromote
+from inferge.board.service import BoardService
+from inferge.board.store import MemoryBoardStore
+from inferge.config import Settings
 from tests.conftest import GITHUB_SECRET, GITLAB_TOKEN
 
 WORKER_TOKEN = "worker-test-token"
@@ -31,7 +31,7 @@ def test_board_ui_served() -> None:
     client = TestClient(create_app(_settings()))
     response = client.get("/board")
     assert response.status_code == 200
-    assert "Slashbay board" in response.text
+    assert "Inferge board" in response.text
 
 
 def test_board_create_promote_claim() -> None:
@@ -41,7 +41,7 @@ def test_board_create_promote_claim() -> None:
         json={
             "title": "Harden webhook dedupe",
             "outcome": "No duplicate jobs on retry",
-            "repo": "DataKnifeAI/slashbay",
+            "repo": "DataKnifeAI/inferge",
             "source": "human",
         },
     )
@@ -60,7 +60,7 @@ def test_board_create_promote_claim() -> None:
         f"/v1/board/cards/{card_id}/promote",
         json={
             "acceptance": "pytest green; no duplicate enqueue",
-            "repo": "DataKnifeAI/slashbay",
+            "repo": "DataKnifeAI/inferge",
             "verify_path": "make verify",
         },
     )
@@ -77,8 +77,8 @@ def test_board_create_promote_claim() -> None:
     assert payload["card"]["column"] == "Claimed"
     assert payload["card"]["claimed_by"] == "w1"
     assert payload["job"]["id"]
-    assert payload["job"]["git_url"].endswith("slashbay.git")
-    assert payload["job"]["command"][0] == "slashbay-worker"
+    assert payload["job"]["git_url"].endswith("inferge.git")
+    assert payload["job"]["command"][0] == "inferge-worker"
     assert payload["job"]["verify_command"] == "make verify"
 
     empty = client.get(
@@ -90,12 +90,12 @@ def test_board_create_promote_claim() -> None:
 
 
 def test_board_store_keeps_absolute_sqlite_path(tmp_path) -> None:
-    from slashbay.board.store import SqliteBoardStore, build_board_store
+    from inferge.board.store import SqliteBoardStore, build_board_store
 
-    db = tmp_path / "slashbay.db"
+    db = tmp_path / "inferge.db"
     store = build_board_store(f"sqlite:///{db}")
     assert isinstance(store, SqliteBoardStore)
-    assert store._path == str(tmp_path / "slashbay.board.db")
+    assert store._path == str(tmp_path / "inferge.board.db")
 
     abs_store = build_board_store(f"sqlite:////{str(tmp_path).lstrip('/')}/runs.db")
     assert abs_store._path == str(tmp_path / "runs.board.db")

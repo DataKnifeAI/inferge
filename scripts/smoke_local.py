@@ -10,8 +10,8 @@ import sys
 
 from fastapi.testclient import TestClient
 
-from slashbay.app import create_app
-from slashbay.config import Settings
+from inferge.app import create_app
+from inferge.config import Settings
 
 WORKER = "smoke-worker"
 TOKEN = "smoke-token"
@@ -43,7 +43,7 @@ def main() -> int:
         "/v1/board/cards",
         json={
             "title": "Local smoke idea",
-            "repo": "DataKnifeAI/slashbay",
+            "repo": "DataKnifeAI/inferge",
             "outcome": "prove board + promote",
             "source": "scout",
         },
@@ -52,7 +52,7 @@ def main() -> int:
         f"/v1/board/cards/{card['id']}/promote",
         json={
             "acceptance": "make verify green",
-            "repo": "DataKnifeAI/slashbay",
+            "repo": "DataKnifeAI/inferge",
             "verify_path": "make verify",
         },
     )
@@ -65,12 +65,12 @@ def main() -> int:
             "number": 4242,
             "title": "Smoke webhook enqueue",
             "body": "Enough detail for heuristic actionable triage to queue a job for workers.",
-            "html_url": "https://github.com/DataKnifeAI/slashbay/issues/4242",
+            "html_url": "https://github.com/DataKnifeAI/inferge/issues/4242",
             "labels": [],
         },
         "repository": {
-            "full_name": "DataKnifeAI/slashbay",
-            "clone_url": "https://github.com/DataKnifeAI/slashbay.git",
+            "full_name": "DataKnifeAI/inferge",
+            "clone_url": "https://github.com/DataKnifeAI/inferge.git",
         },
     }
     body = json.dumps(payload).encode()
@@ -93,7 +93,7 @@ def main() -> int:
         headers={"Authorization": f"Bearer {TOKEN}"},
     )
     assert board_claim.status_code == 200, board_claim.text
-    assert board_claim.json()["job"]["command"][0] == "slashbay-worker"
+    assert board_claim.json()["job"]["command"][0] == "inferge-worker"
 
     claimed = client.get(
         "/v1/jobs/claim",
@@ -102,7 +102,7 @@ def main() -> int:
     )
     assert claimed.status_code == 200, claimed.text
     job = claimed.json()
-    assert job["command"][0] == "slashbay-worker"
+    assert job["command"][0] == "inferge-worker"
     assert job["verify_command"] == "make verify"
 
     bad = client.post(
@@ -125,7 +125,7 @@ def main() -> int:
     assert good.status_code == 200 and good.json()["status"] == "done", good.text
 
     board = client.get("/board")
-    assert board.status_code == 200 and "Slashbay board" in board.text
+    assert board.status_code == 200 and "Inferge board" in board.text
 
     print("smoke_local: ok")
     return 0

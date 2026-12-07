@@ -1,6 +1,6 @@
-# Tang adopt manifest — Slashbay RSI plane
-name: slashbay
+# Tang adopt manifest — Inferge RSI plane
+name: inferge
 lang: python
 verify: make verify
-slashbay:
+inferge:
   ready: true

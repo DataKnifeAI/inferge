@@ -1,11 +1,11 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: slashbay-data
-  namespace: slashbay
+  name: inferge-data
+  namespace: inferge
   labels:
-    app: slashbay
-    app.kubernetes.io/name: slashbay
+    app: inferge
+    app.kubernetes.io/name: inferge
 spec:
   accessModes:
     - ReadWriteOnce

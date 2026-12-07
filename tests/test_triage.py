@@ -3,9 +3,9 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from slashbay.triage.models import TriageAction, parse_triage_payload
-from slashbay.triage.providers import HeuristicTriage, OpenAITriage
-from slashbay.webhooks.events import IssueEvent
+from inferge.triage.models import TriageAction, parse_triage_payload
+from inferge.triage.providers import HeuristicTriage, OpenAITriage
+from inferge.webhooks.events import IssueEvent
 
 
 def test_parse_actionable_schema() -> None:
@@ -64,7 +64,7 @@ async def test_heuristic_needs_info_for_short_body() -> None:
         platform="github",
         action="opened",
         owner="DataKnifeAI",
-        repo="slashbay",
+        repo="inferge",
         number=1,
         title="Bug",
         body="too short",
@@ -77,7 +77,7 @@ async def test_heuristic_needs_info_for_short_body() -> None:
 
 @pytest.mark.asyncio
 async def test_openai_escalates_when_confidence_low(monkeypatch: pytest.MonkeyPatch) -> None:
-    from slashbay.config import Settings
+    from inferge.config import Settings
 
     calls: list[str] = []
 
@@ -115,7 +115,7 @@ async def test_openai_escalates_when_confidence_low(monkeypatch: pytest.MonkeyPa
             platform="github",
             action="opened",
             owner="DataKnifeAI",
-            repo="slashbay",
+            repo="inferge",
             number=2,
             title="Real bug",
             body="enough detail " * 10,
@@ -128,7 +128,7 @@ async def test_openai_escalates_when_confidence_low(monkeypatch: pytest.MonkeyPa
 
 
 def test_llm_api_key_prefers_openrouter() -> None:
-    from slashbay.config import Settings
+    from inferge.config import Settings
 
     settings = Settings(openrouter_api_key="or-key", openai_api_key="oa-key")
     assert settings.llm_api_key == "or-key"

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from slashbay.worker.act import ActResult, dispatch_tool, run_coding_turn
+from inferge.worker.act import ActResult, dispatch_tool, run_coding_turn
 
 
 def test_dispatch_write_and_read(tmp_path: Path) -> None:
