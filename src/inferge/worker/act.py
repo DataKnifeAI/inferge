@@ -286,6 +286,6 @@ def llm_settings_from_env() -> tuple[str, str, str, int]:
     max_turns = int(
         os.environ.get("INFERGE_ACT_MAX_TURNS")
         or os.environ.get("SLASHBAY_ACT_MAX_TURNS")
-        or "12"
+        or "6"
     )
     return api_key, base_url, model, max_turns

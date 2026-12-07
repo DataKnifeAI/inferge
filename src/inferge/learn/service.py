@@ -43,8 +43,12 @@ class Learner:
         fingerprint = hashlib.sha256(
             f"{run.issue.key}:{command}:{output[:500]}".encode()
         ).hexdigest()[:16]
+        quiet = max(0, int(getattr(self.settings, "learn_quiet_secs", 3600) or 0))
+        now = datetime.now(UTC)
         for card in self.board.list(limit=200):
-            if card.extra.get("learn_fingerprint") == fingerprint and card.column in {
+            if card.extra.get("learn_fingerprint") != fingerprint:
+                continue
+            if card.column in {
                 BoardColumn.ideas,
                 BoardColumn.learn,
                 BoardColumn.ready,
@@ -54,6 +58,18 @@ class Learner:
             }:
                 log.info("learner dedupe hit fingerprint=%s card=%s", fingerprint, card.id)
                 return card
+            # Pulseblade REPEAT_QUIET: same failure fingerprint in Done stays quiet.
+            if quiet and card.column is BoardColumn.done:
+                updated = card.updated_at
+                if updated.tzinfo is None:
+                    updated = updated.replace(tzinfo=UTC)
+                if (now - updated).total_seconds() < quiet:
+                    log.info(
+                        "learner quiet window fingerprint=%s card=%s",
+                        fingerprint,
+                        card.id,
+                    )
+                    return card
 
         title = f"Harden verify: {run.issue.owner}/{run.issue.repo}#{run.issue.number}"
         outcome = (

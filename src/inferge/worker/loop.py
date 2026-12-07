@@ -55,6 +55,16 @@ async def run_once_async(client: InfergeClient, *, work_root: Path | None = None
         client.progress(job_id, "agent_running", detail="coding turn")
 
         api_key, base_url, model, max_turns = llm_settings_from_env()
+        dry_run = (
+            os.environ.get("INFERGE_DRY_RUN")
+            or os.environ.get("SLASHBAY_DRY_RUN")
+            or ""
+        ).lower() in {"1", "true", "yes"}
+        skip_when_dry = (
+            os.environ.get("INFERGE_SKIP_ACT_WHEN_DRY_RUN")
+            or os.environ.get("SLASHBAY_SKIP_ACT_WHEN_DRY_RUN")
+            or "true"
+        ).lower() in {"1", "true", "yes"}
         skip_act = (
             os.environ.get("INFERGE_WORKER_SKIP_ACT")
             or os.environ.get("SLASHBAY_WORKER_SKIP_ACT")
@@ -63,11 +73,13 @@ async def run_once_async(client: InfergeClient, *, work_root: Path | None = None
             "1",
             "true",
             "yes",
-        }
+        } or (dry_run and skip_when_dry)
         act_summary = ""
         if skip_act or not api_key:
             if not api_key:
                 log.warning("no LLM key; skipping coding turn (verify-only)")
+            elif dry_run and skip_when_dry:
+                log.info("dry_run: skipping coding turn (no OpenRouter spend)")
             act_summary = "skipped coding turn"
         else:
             act = await run_coding_turn(

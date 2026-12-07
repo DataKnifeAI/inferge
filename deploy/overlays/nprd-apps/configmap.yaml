@@ -14,6 +14,12 @@ data:
   INFERGE_REPO_ALLOWLIST: "DataKnifeAI/*"
   INFERGE_TRIGGER_EVENTS: "opened,reopened"
   INFERGE_MAX_CONCURRENT: "3"
+  # Pulseblade-style spend guards (see src/inferge/spend.py).
+  INFERGE_LEARNER_DAILY_BUDGET: "3"
+  INFERGE_CARD_MAX_ATTEMPTS: "2"
+  INFERGE_MAX_ACT_RUNS_PER_HOUR: "6"
+  INFERGE_SKIP_ACT_WHEN_DRY_RUN: "true"
+  INFERGE_LEARN_QUIET_SECS: "3600"
   # OpenRouter first; later set OPENAI_BASE_URL to Billet/vLLM.
   OPENAI_BASE_URL: "https://openrouter.ai/api/v1"
   INFERGE_TRIAGE_MODEL: "deepseek/deepseek-v4.1-flash"
@@ -22,7 +28,7 @@ data:
   INFERGE_REQUIRE_VERIFY_ON_COMPLETE: "true"
   INFERGE_VERIFY_COMMAND: "make verify"
   INFERGE_ACT_MODEL: "deepseek/deepseek-v4.1-flash"
-  INFERGE_ACT_MAX_TURNS: "12"
+  INFERGE_ACT_MAX_TURNS: "6"
   # Optional legacy Coder list/health — not on RSI critical path
   CODER_ACCESS_URL: ""
   CODER_TEMPLATE: "inferge-worker"

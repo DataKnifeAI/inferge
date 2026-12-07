@@ -32,6 +32,10 @@ _LEGACY_ENV = {
     "INFERGE_REQUIRE_VERIFY_ON_COMPLETE": "SLASHBAY_REQUIRE_VERIFY_ON_COMPLETE",
     "INFERGE_VERIFY_COMMAND": "SLASHBAY_VERIFY_COMMAND",
     "INFERGE_LEARNER_DAILY_BUDGET": "SLASHBAY_LEARNER_DAILY_BUDGET",
+    "INFERGE_CARD_MAX_ATTEMPTS": "SLASHBAY_CARD_MAX_ATTEMPTS",
+    "INFERGE_MAX_ACT_RUNS_PER_HOUR": "SLASHBAY_MAX_ACT_RUNS_PER_HOUR",
+    "INFERGE_SKIP_ACT_WHEN_DRY_RUN": "SLASHBAY_SKIP_ACT_WHEN_DRY_RUN",
+    "INFERGE_LEARN_QUIET_SECS": "SLASHBAY_LEARN_QUIET_SECS",
     "INFERGE_BOARD_GITHUB_PROJECTION": "SLASHBAY_BOARD_GITHUB_PROJECTION",
     "INFERGE_BOARD_PROJECTION_REPO": "SLASHBAY_BOARD_PROJECTION_REPO",
     "INFERGE_WORKSPACE_GIT_URL": "SLASHBAY_WORKSPACE_GIT_URL",
@@ -92,7 +96,16 @@ class Settings(BaseSettings):
         default=True, alias="INFERGE_REQUIRE_VERIFY_ON_COMPLETE"
     )
     verify_command: str = Field(default="make verify", alias="INFERGE_VERIFY_COMMAND")
-    learner_daily_budget: int = Field(default=5, alias="INFERGE_LEARNER_DAILY_BUDGET")
+    # Pulseblade-style spend / loop guards (see pulseblade [pilot.budget]).
+    learner_daily_budget: int = Field(default=3, alias="INFERGE_LEARNER_DAILY_BUDGET")
+    card_max_attempts: int = Field(default=2, alias="INFERGE_CARD_MAX_ATTEMPTS")
+    max_act_runs_per_hour: int = Field(default=6, alias="INFERGE_MAX_ACT_RUNS_PER_HOUR")
+    skip_act_when_dry_run: bool = Field(
+        default=True, alias="INFERGE_SKIP_ACT_WHEN_DRY_RUN"
+    )
+    learn_quiet_secs: int = Field(default=3600, alias="INFERGE_LEARN_QUIET_SECS")
+    act_model: str = Field(default="openrouter/auto", alias="INFERGE_ACT_MODEL")
+    act_max_turns: int = Field(default=6, alias="INFERGE_ACT_MAX_TURNS")
 
     # Optional GitHub projection of board cards (visibility only; board is SoT).
     board_github_projection: bool = Field(

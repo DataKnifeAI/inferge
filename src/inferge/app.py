@@ -23,6 +23,7 @@ from inferge.learn.service import Learner
 from inferge.projection import build_projector
 from inferge.scouts import build_scouts_router
 from inferge.service import Herald
+from inferge.spend import act_hour_blocked
 from inferge.state.store import build_store
 from inferge.triage.providers import build_triage
 from inferge.webhooks.events import parse_github_issue_event, parse_gitlab_issue_event
@@ -138,6 +139,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         name = (worker or workspace or x_inferge_worker or x_inferge_workspace or "").strip()
         if not name:
             raise HTTPException(status_code=400, detail="worker required")
+        capped = act_hour_blocked(store, limit=settings.max_act_runs_per_hour)
+        if capped:
+            log.warning("job claim held: %s", capped)
+            return Response(status_code=204)
         job = await queue.claim(name)
         if job is None:
             return Response(status_code=204)
@@ -220,6 +225,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         name = (worker or x_inferge_worker or "").strip()
         if not name:
             raise HTTPException(status_code=400, detail="worker required")
+        capped = act_hour_blocked(store, limit=settings.max_act_runs_per_hour)
+        if capped:
+            log.warning("board claim held: %s", capped)
+            return Response(status_code=204)
         card = board.claim_ready(name)
         if card is None:
             return Response(status_code=204)
@@ -227,6 +236,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             card=card, store=store, settings=settings, worker=name
         )
         board.store.put(card)
+        if job is None:
+            # Attempt-exhausted cards park in Learn; nothing for the worker.
+            return Response(status_code=204)
         return JSONResponse(
             {
                 "card": card.model_dump(mode="json"),

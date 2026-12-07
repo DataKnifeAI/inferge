@@ -14,6 +14,7 @@ class Store(Protocol):
     def put(self, run: Run) -> Run: ...
     def get(self, run_id: str) -> Run | None: ...
     def list_active(self) -> list[Run]: ...
+    def list_recent(self, *, limit: int = 500) -> list[Run]: ...
     def count_active(self) -> int: ...
     def get_by_delivery_id(self, delivery_id: str) -> Run | None: ...
     def get_active_by_issue_key(self, issue_key: str) -> Run | None: ...
@@ -64,6 +65,10 @@ class MemoryStore:
 
     def list_active(self) -> list[Run]:
         return [run for run in self._runs.values() if run.status in _ACTIVE]
+
+    def list_recent(self, *, limit: int = 500) -> list[Run]:
+        runs = sorted(self._runs.values(), key=lambda run: run.created_at, reverse=True)
+        return runs[: max(0, limit)]
 
     def count_active(self) -> int:
         return len(self.list_active())
@@ -183,6 +188,18 @@ class SqliteStore:
             rows = conn.execute(
                 f"SELECT payload FROM runs WHERE status IN ({placeholders})",
                 statuses,
+            ).fetchall()
+        return [Run.model_validate(json.loads(row["payload"])) for row in rows]
+
+    def list_recent(self, *, limit: int = 500) -> list[Run]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT payload FROM runs
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (max(0, limit),),
             ).fetchall()
         return [Run.model_validate(json.loads(row["payload"])) for row in rows]
 

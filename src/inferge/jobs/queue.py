@@ -270,7 +270,18 @@ class JobsQueue:
             elif run.extra.get("learn_card_id"):
                 card.column = BoardColumn.learn
             else:
-                card.column = BoardColumn.ready
+                # Board cards: requeue only while under attempt cap (Pulseblade
+                # max_runs_per_resource_per_day analogue). Exhausted → Learn.
+                attempts = int(card.extra.get("attempt_count") or 0)
+                max_attempts = max(1, int(self.settings.card_max_attempts))
+                if attempts >= max_attempts:
+                    card.column = BoardColumn.learn
+                    card.extra["attempt_exhausted"] = True
+                    card.extra["parked_reason"] = "max_attempts"
+                    card.claimed_by = ""
+                else:
+                    card.column = BoardColumn.ready
+                    card.claimed_by = ""
             self.learner.board.store.put(card)
         except Exception:  # noqa: BLE001
             log.exception("learn card advance failed card=%s", card_id)

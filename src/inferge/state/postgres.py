@@ -101,6 +101,24 @@ class PostgresStore:
             out.append(Run.model_validate(payload))
         return out
 
+    def list_recent(self, *, limit: int = 500) -> list[Run]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT payload FROM runs
+                ORDER BY created_at DESC
+                LIMIT %s
+                """,
+                (max(0, limit),),
+            ).fetchall()
+        out: list[Run] = []
+        for row in rows:
+            payload = row[0]
+            if isinstance(payload, str):
+                payload = json.loads(payload)
+            out.append(Run.model_validate(payload))
+        return out
+
     def count_active(self) -> int:
         return len(self.list_active())
 
