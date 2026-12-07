@@ -108,7 +108,7 @@ def main() -> int:
     bad = client.post(
         f"/v1/jobs/{job['id']}/complete",
         headers={"Authorization": f"Bearer {TOKEN}"},
-        json={"ok": True, "summary": "no verify"},
+        json={"ok": True, "summary": "no verify", "worker": WORKER},
     )
     assert bad.status_code == 400, bad.text
 
@@ -120,6 +120,7 @@ def main() -> int:
             "summary": "smoke ok",
             "verify_ok": True,
             "verify_output": "ok",
+            "worker": WORKER,
         },
     )
     assert good.status_code == 200 and good.json()["status"] == "done", good.text
