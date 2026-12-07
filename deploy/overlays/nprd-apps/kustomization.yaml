@@ -1,0 +1,19 @@
+# Self-contained overlay for Fleet - no ../../base (path is inferge/overlays/nprd-apps)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: inferge
+
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - configmap.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - worker-deployment.yaml
+  - service.yaml
+  - ingress.yaml
+
+commonLabels:
+  managed-by: gitops
+  cluster: nprd-apps

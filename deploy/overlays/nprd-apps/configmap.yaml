@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inferge-config
+  namespace: inferge
+  labels:
+    app: inferge
+    app.kubernetes.io/name: inferge
+data:
+  INFERGE_DRY_RUN: "true"
+  INFERGE_STATE_DSN: "sqlite:////data/inferge.db"
+  INFERGE_URL: "https://inferge.dataknife.net"
+  INFERGE_JOB_LEASE_SECONDS: "900"
+  INFERGE_REPO_ALLOWLIST: "DataKnifeAI/*"
+  INFERGE_TRIGGER_EVENTS: "opened,reopened"
+  INFERGE_MAX_CONCURRENT: "3"
+  # OpenRouter first; later set OPENAI_BASE_URL to Billet/vLLM.
+  OPENAI_BASE_URL: "https://openrouter.ai/api/v1"
+  INFERGE_TRIAGE_MODEL: "deepseek/deepseek-v4.1-flash"
+  INFERGE_TRIAGE_ESCALATE_MODEL: "z-ai/glm-5.3-flash"
+  INFERGE_TRIAGE_ESCALATE_BELOW: "0.7"
+  INFERGE_REQUIRE_VERIFY_ON_COMPLETE: "true"
+  INFERGE_VERIFY_COMMAND: "make verify"
+  INFERGE_ACT_MODEL: "deepseek/deepseek-v4.1-flash"
+  INFERGE_ACT_MAX_TURNS: "12"
+  # Optional legacy Coder list/health — not on RSI critical path
+  CODER_ACCESS_URL: ""
+  CODER_TEMPLATE: "inferge-worker"
+  CODER_WORKSPACE_OWNER: "me"
+  GITHUB_API_URL: "https://api.github.com"
+  GITLAB_API_URL: "https://gitlab.com/api/v4"

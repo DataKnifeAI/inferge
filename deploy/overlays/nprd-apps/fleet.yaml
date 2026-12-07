@@ -1,0 +1,14 @@
+# Fleet configuration for nprd-apps
+# Self-contained overlay - Fleet path: inferge/overlays/nprd-apps
+# (copy this tree to DataKnifeAI/gitops-dev; do not point Fleet at this app repo)
+apiVersion: fleet.cattle.io/v1alpha1
+kind: Bundle
+metadata:
+  name: inferge-nprd-apps
+  labels:
+    fleet.cattle.io/bundle-name: inferge-nprd-apps
+spec:
+  targetRestrictions:
+    - clusterSelector:
+        matchLabels:
+          management.cattle.io/cluster-display-name: nprd-apps
