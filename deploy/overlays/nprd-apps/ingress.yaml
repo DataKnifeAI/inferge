@@ -1,0 +1,28 @@
+# GitHub / GitLab issue webhooks need inbound HTTPS.
+# nprd-apps terminates TLS on Traefik (rke2-traefik); nginx Ingress class is unused.
+# TLS uses the Traefik default wildcard (wildcard-dataknife-net-tls).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: inferge
+  namespace: inferge
+  labels:
+    app: inferge
+    app.kubernetes.io/name: inferge
+    managed-by: gitops
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - inferge.dataknife.net
+  rules:
+    - host: inferge.dataknife.net
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: inferge
+                port:
+                  number: 80
