@@ -43,6 +43,28 @@ Optional:
    - `curl -fsS https://inferge.dataknife.net/healthz`
    - `curl -fsS https://inferge.dataknife.net/board`
 
+## Slashbay → Inferge state cutover
+
+PVC / Compose volume rename creates an **empty** volume. Copy SQLite files before starting Inferge writers.
+
+**Cluster (stop old API first):**
+
+```bash
+# Scale down old Slashbay API/workers
+kubectl -n slashbay scale deploy/slashbay deploy/slashbay-worker --replicas=0
+
+# Copy while volumes are idle (example: debug pod mounts both PVCs)
+# slashbay-data: /data/slashbay.db + /data/slashbay.board.db
+# inferge-data:  /data/inferge.db + /data/inferge.board.db
+kubectl -n inferge apply -f - <<'EOF'
+# use a one-shot pod that mounts both claims, then:
+#   cp /old/slashbay.db /new/inferge.db
+#   cp /old/slashbay.board.db /new/inferge.board.db
+EOF
+```
+
+**Compose:** stop stack, copy from the old volume into `inferge-data` as `inferge.db` / `inferge.board.db`, then `docker compose up`.
+
 ## Smoke
 
 ```bash

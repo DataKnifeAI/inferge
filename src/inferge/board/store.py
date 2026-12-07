@@ -124,7 +124,9 @@ def build_board_store(state_dsn: str) -> BoardStore:
         if path.startswith("./"):
             path = path[2:]
         if not path:
-            path = "inferge.db"
+            # Empty sqlite:/// — prefer legacy board file if present.
+            legacy = Path("slashbay.board.db")
+            path = "slashbay.db" if legacy.exists() else "inferge.db"
         if path.endswith(".db"):
             board_path = path[:-3] + ".board.db"
         else:

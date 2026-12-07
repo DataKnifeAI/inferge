@@ -7,6 +7,9 @@ import sys
 
 
 def main(argv: list[str] | None = None) -> None:
+    from inferge.config import _bridge_legacy_env
+
+    _bridge_legacy_env()
     parser = argparse.ArgumentParser(prog="inferge-worker")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

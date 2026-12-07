@@ -62,6 +62,7 @@ def job_view(run: Run) -> JobView:
         id=run.id,
         run_id=run.id,
         prompt=plan.env.get("INFERGE_PROMPT")
+        or plan.env.get("SLASHBAY_PROMPT")
         or (plan.command[2] if len(plan.command) > 2 else ""),
         git_url=plan.git_url,
         issue_url=run.issue.url,
