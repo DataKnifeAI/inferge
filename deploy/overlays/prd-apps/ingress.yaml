@@ -1,8 +1,6 @@
-# GitHub / GitLab issue webhooks need inbound HTTPS.
-# Same nginx + *.dataknife.net pattern as Coder and MCP servers on prd-apps.
-# TLS uses the ingress controller default certificate (cert-manager wildcard).
-# If inferge.dataknife.net is not reachable from the public internet, use a
-# Cloudflare Tunnel (high-command-ui) or a webhook relay instead of this Ingress.
+# Transitional host: slashbay.dataknife.net (legacy).
+# Move DNS inferge.dataknife.net → prd when nprd is no longer the public edge.
+# prd-apps terminates TLS on Traefik (rke2-traefik).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -12,15 +10,13 @@ metadata:
     app: inferge
     app.kubernetes.io/name: inferge
     managed-by: gitops
-  annotations:
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   tls:
     - hosts:
-        - inferge.dataknife.net
+        - slashbay.dataknife.net
   rules:
-    - host: inferge.dataknife.net
+    - host: slashbay.dataknife.net
       http:
         paths:
           - path: /

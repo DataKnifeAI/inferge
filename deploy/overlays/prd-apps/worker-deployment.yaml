@@ -7,7 +7,8 @@ metadata:
     app: inferge-worker
     app.kubernetes.io/name: inferge-worker
 spec:
-  replicas: 2
+  # Stay at 0 until spend-guard smoke is green (OpenRouter burn fuse).
+  replicas: 0
   selector:
     matchLabels:
       app: inferge-worker

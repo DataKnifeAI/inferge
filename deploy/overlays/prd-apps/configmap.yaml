@@ -9,7 +9,8 @@ metadata:
 data:
   INFERGE_DRY_RUN: "true"
   INFERGE_STATE_DSN: "sqlite:////data/inferge.db"
-  INFERGE_URL: "https://inferge.dataknife.net"
+  # Transitional public URL until DNS inferge.dataknife.net moves to prd.
+  INFERGE_URL: "https://slashbay.dataknife.net"
   INFERGE_JOB_LEASE_SECONDS: "900"
   INFERGE_REPO_ALLOWLIST: "DataKnifeAI/*"
   INFERGE_TRIGGER_EVENTS: "opened,reopened"
