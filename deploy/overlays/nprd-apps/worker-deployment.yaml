@@ -18,6 +18,8 @@ spec:
         app.kubernetes.io/name: inferge-worker
     spec:
       serviceAccountName: inferge
+      # Service named inferge injects INFERGE_PORT=tcp://… which breaks Settings.
+      enableServiceLinks: false
       imagePullSecrets:
         - name: harbor-registry-secret
       securityContext:
@@ -37,6 +39,8 @@ spec:
           env:
             - name: INFERGE_URL
               value: "http://inferge.inferge.svc.cluster.local"
+            - name: INFERGE_PORT
+              value: "8080"
             - name: INFERGE_WORKER_NAME
               valueFrom:
                 fieldRef:
