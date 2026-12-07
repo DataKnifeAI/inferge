@@ -11,6 +11,8 @@ resources:
   - pvc.yaml
   - deployment.yaml
   - worker-deployment.yaml
+  - mcp-deployment.yaml
+  - mcp-service.yaml
   - service.yaml
   - ingress.yaml
 

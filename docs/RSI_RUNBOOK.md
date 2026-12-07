@@ -9,7 +9,7 @@ Operational path for the DataKnifeAI RSI loop. Delivery stays GitHub → GitLab 
 | API | `harbor.dataknife.net/library/inferge` | Webhooks, board, jobs, learner |
 | Worker | `harbor.dataknife.net/library/inferge-worker` | Claim → act → verify → complete |
 | Board UI | `GET /board` on the API | Human steer surface |
-| MCP | `inferge-mcp` | Agent steer tools |
+| MCP | `inferge-mcp` Deploy + `https://inferge.dataknife.net/mcp` | Agent steer tools (Streamable HTTP; stdio locally) |
 
 ## Secrets (`inferge-secrets`)
 

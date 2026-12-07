@@ -4,133 +4,785 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Inferge board</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0b1118;
-      --panel: #121a24;
-      --line: rgba(140, 190, 210, 0.16);
-      --text: #e6eef5;
-      --muted: #7f93a8;
-      --accent: #5ec8e8;
-      --ok: #3dce9a;
-      --warn: #e2b34a;
+      --void: #02060c;
+      --deep: #050d18;
+      --panel: rgba(4, 18, 28, 0.72);
+      --line: rgba(0, 255, 170, 0.18);
+      --line-hot: rgba(0, 255, 200, 0.45);
+      --phosphor: #00ffa6;
+      --phosphor-dim: #00c87a;
+      --cyan: #5ef0ff;
+      --nebula: #3a1a6e;
+      --text: #d7fff0;
+      --muted: #6f9e8f;
+      --warn: #ffc857;
+      --danger: #ff5e7a;
+      --ok: #00ffa6;
+      --font-display: "Orbitron", sans-serif;
+      --font-mono: "Share Tech Mono", ui-monospace, monospace;
     }
+
     * { box-sizing: border-box; }
+    html, body { height: 100%; }
     body {
       margin: 0;
       min-height: 100vh;
-      background: var(--bg);
       color: var(--text);
-      font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font: 14px/1.45 var(--font-mono);
+      background: var(--void);
+      overflow-x: hidden;
     }
-    header {
+
+    /* Atmosphere layers */
+    #space {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(58, 26, 110, 0.35), transparent 55%),
+        radial-gradient(ellipse 60% 40% at 85% 20%, rgba(0, 80, 120, 0.25), transparent 50%),
+        radial-gradient(ellipse 100% 80% at 50% 100%, rgba(0, 40, 30, 0.4), transparent 45%),
+        linear-gradient(180deg, #010308 0%, #041018 50%, #02080f 100%);
+    }
+    .scanlines {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.12) 2px,
+        rgba(0, 0, 0, 0.12) 4px
+      );
+      mix-blend-mode: multiply;
+      opacity: 0.55;
+      animation: scan-drift 8s linear infinite;
+    }
+    .vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.65) 100%);
+    }
+    .hud-grid {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background-image:
+        linear-gradient(rgba(0, 255, 170, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 170, 0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+      animation: grid-pulse 6s ease-in-out infinite;
+    }
+
+    @keyframes scan-drift {
+      from { transform: translateY(0); }
+      to { transform: translateY(4px); }
+    }
+    @keyframes grid-pulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.7; }
+    }
+    @keyframes brand-glow {
+      0%, 100% { text-shadow: 0 0 12px rgba(0, 255, 166, 0.35), 0 0 40px rgba(94, 240, 255, 0.15); }
+      50% { text-shadow: 0 0 22px rgba(0, 255, 166, 0.65), 0 0 60px rgba(94, 240, 255, 0.28); }
+    }
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    @keyframes float-in {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); filter: blur(2px); }
+      to { opacity: 1; transform: none; filter: none; }
+    }
+    @keyframes stream {
+      from { background-position: 0 0; }
+      to { background-position: 0 200%; }
+    }
+    @keyframes orbit {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes ticker {
+      from { transform: translateX(0); }
+      to { transform: translateX(-50%); }
+    }
+
+    .shell {
+      position: relative;
+      z-index: 3;
+      min-height: 100vh;
       display: flex;
-      justify-content: space-between;
-      align-items: end;
-      gap: 16px;
-      padding: 20px 24px;
-      border-bottom: 1px solid var(--line);
+      flex-direction: column;
     }
-    h1 { margin: 0; font-size: 18px; letter-spacing: 0.04em; }
-    .muted { color: var(--muted); }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Hero command strip — brand first */
+    .command {
+      position: relative;
+      padding: clamp(28px, 5vw, 56px) clamp(20px, 4vw, 48px) 20px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(0, 255, 166, 0.04), transparent 70%);
+      overflow: hidden;
+    }
+    .command::before {
+      content: "";
+      position: absolute;
+      left: -10%;
+      top: 50%;
+      width: 120%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--phosphor), transparent);
+      opacity: 0.25;
+      animation: stream 3s linear infinite;
+      background-size: 100% 200%;
+    }
+    .orbit {
+      position: absolute;
+      right: clamp(20px, 8vw, 100px);
+      top: 50%;
+      width: 120px;
+      height: 120px;
+      margin-top: -60px;
+      border: 1px solid rgba(0, 255, 166, 0.2);
+      border-radius: 50%;
+      animation: orbit 28s linear infinite;
+      pointer-events: none;
+    }
+    .orbit::before,
+    .orbit::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      background: var(--phosphor);
+      box-shadow: 0 0 12px var(--phosphor);
+    }
+    .orbit::before { width: 6px; height: 6px; top: -3px; left: 50%; }
+    .orbit::after {
+      width: 4px; height: 4px; bottom: 18%; right: 8%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+    }
+    .brand {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(2.4rem, 7vw, 4.5rem);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--phosphor);
+      animation: brand-glow 3.5s ease-in-out infinite;
+      line-height: 1;
+    }
+    .tagline {
+      margin: 12px 0 0;
+      max-width: 36rem;
+      color: var(--muted);
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+    }
+    .tagline .cursor {
+      display: inline-block;
+      width: 0.55ch;
+      height: 1.05em;
+      margin-left: 2px;
+      background: var(--phosphor);
+      vertical-align: text-bottom;
+      animation: blink 1s steps(1) infinite;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 22px;
+      align-items: center;
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--cyan);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .status-chip .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--phosphor);
+      box-shadow: 0 0 10px var(--phosphor);
+      animation: blink 1.4s ease-in-out infinite;
+    }
+
     button, input, textarea, select {
-      background: var(--panel);
+      background: rgba(0, 20, 28, 0.85);
       color: var(--text);
       border: 1px solid var(--line);
-      border-radius: 4px;
-      padding: 8px 10px;
+      border-radius: 2px;
+      padding: 10px 14px;
       font: inherit;
+      letter-spacing: 0.04em;
     }
-    button { cursor: pointer; }
-    button.primary { border-color: var(--accent); color: var(--accent); }
-    main {
+    button {
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      font-size: 12px;
+      transition: border-color 0.2s, box-shadow 0.2s, color 0.2s, background 0.2s;
+    }
+    button:hover {
+      border-color: var(--line-hot);
+      box-shadow: 0 0 18px rgba(0, 255, 166, 0.2);
+      color: var(--phosphor);
+    }
+    button.primary {
+      border-color: var(--phosphor);
+      color: var(--void);
+      background: linear-gradient(135deg, var(--phosphor), var(--cyan));
+      font-family: var(--font-display);
+      font-weight: 700;
+      box-shadow: 0 0 24px rgba(0, 255, 166, 0.25);
+    }
+    button.primary:hover {
+      color: var(--void);
+      filter: brightness(1.08);
+    }
+    button.ghost { background: transparent; }
+
+    .ticker {
+      overflow: hidden;
+      border-bottom: 1px solid var(--line);
+      background: rgba(0, 255, 166, 0.03);
+      white-space: nowrap;
+    }
+    .ticker-track {
+      display: inline-flex;
+      gap: 48px;
+      padding: 8px 0;
+      animation: ticker 40s linear infinite;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .ticker-track span::before {
+      content: "◈ ";
+      color: var(--phosphor-dim);
+    }
+
+    main#board {
       display: grid;
-      grid-template-columns: repeat(7, minmax(160px, 1fr));
-      gap: 10px;
-      padding: 16px 24px 32px;
+      grid-template-columns: repeat(7, minmax(180px, 1fr));
+      gap: 12px;
+      padding: 20px clamp(16px, 3vw, 40px) 48px;
       overflow-x: auto;
+      flex: 1;
     }
+
     .col {
+      position: relative;
       background: var(--panel);
       border: 1px solid var(--line);
-      border-radius: 6px;
-      min-height: 60vh;
-      padding: 10px;
+      border-radius: 2px;
+      min-height: 58vh;
+      padding: 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: inset 0 0 40px rgba(0, 255, 166, 0.03);
+      animation: float-in 0.55s ease both;
+    }
+    .col:nth-child(1) { animation-delay: 0.05s; }
+    .col:nth-child(2) { animation-delay: 0.1s; }
+    .col:nth-child(3) { animation-delay: 0.15s; }
+    .col:nth-child(4) { animation-delay: 0.2s; }
+    .col:nth-child(5) { animation-delay: 0.25s; }
+    .col:nth-child(6) { animation-delay: 0.3s; }
+    .col:nth-child(7) { animation-delay: 0.35s; }
+    .col::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--phosphor), var(--cyan), transparent);
+      opacity: 0.7;
     }
     .col h2 {
-      margin: 0 0 10px;
-      font-size: 12px;
-      color: var(--accent);
-      font-weight: 600;
+      margin: 0 0 12px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: 0.16em;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
     }
+    .col h2 .count {
+      color: var(--phosphor);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
     .card {
-      border: 1px solid var(--line);
-      border-radius: 4px;
-      padding: 8px;
-      margin-bottom: 8px;
-      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(0, 255, 170, 0.14);
+      border-radius: 2px;
+      padding: 10px;
+      margin-bottom: 10px;
+      background: linear-gradient(160deg, rgba(0, 255, 166, 0.05), rgba(0, 0, 0, 0.25));
+      transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+      animation: float-in 0.4s ease both;
     }
-    .card .title { font-weight: 600; margin-bottom: 4px; }
-    .card .meta { color: var(--muted); font-size: 11px; }
-    .card .ops { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-    .card button { padding: 4px 6px; font-size: 11px; }
-    dialog {
-      border: 1px solid var(--line);
-      background: var(--panel);
+    .card:hover {
+      border-color: var(--line-hot);
+      transform: translateY(-2px);
+      box-shadow: 0 0 20px rgba(0, 255, 166, 0.12);
+    }
+    .card .title {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
       color: var(--text);
-      border-radius: 8px;
-      padding: 16px;
-      width: min(480px, 92vw);
     }
-    dialog::backdrop { background: rgba(0,0,0,0.55); }
-    form { display: grid; gap: 8px; }
-    label { display: grid; gap: 4px; color: var(--muted); }
+    .card .meta {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.03em;
+    }
+    .card .ops {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .card button {
+      padding: 5px 8px;
+      font-size: 10px;
+    }
+    .card button[data-act="promote"] {
+      border-color: var(--phosphor-dim);
+      color: var(--phosphor);
+    }
+    .card button[data-act="cancel"] {
+      border-color: rgba(255, 94, 122, 0.35);
+      color: var(--danger);
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.6;
+      padding: 8px 0;
+    }
+
+    dialog {
+      border: 1px solid var(--line-hot);
+      background: rgba(2, 10, 18, 0.95);
+      color: var(--text);
+      border-radius: 2px;
+      padding: 20px;
+      width: min(480px, 92vw);
+      box-shadow: 0 0 60px rgba(0, 255, 166, 0.15);
+    }
+    dialog::backdrop {
+      background: rgba(0, 4, 10, 0.78);
+      backdrop-filter: blur(4px);
+    }
+    dialog h2 {
+      margin: 0 0 12px;
+      font-family: var(--font-display);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--phosphor);
+      font-size: 14px;
+    }
+    form { display: grid; gap: 10px; }
+    label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    /* Freya-style chips / assist panels */
+    .chip-grid { display: grid; gap: 10px; margin: 12px 0; max-height: 45vh; overflow: auto; }
+    .chip {
+      border: 1px solid var(--line);
+      padding: 10px;
+      background: rgba(0, 255, 166, 0.04);
+      display: grid;
+      gap: 6px;
+    }
+    .chip.selected { border-color: var(--phosphor); box-shadow: 0 0 16px rgba(0, 255, 166, 0.2); }
+    .chip label.row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--text);
+      font-size: 13px;
+    }
+    .chip .meta { color: var(--muted); font-size: 11px; }
+    .briefing {
+      border: 1px solid var(--line);
+      background: rgba(0, 20, 30, 0.9);
+      padding: 14px 16px;
+      margin: 0 clamp(16px, 3vw, 40px) 12px;
+      display: none;
+    }
+    .briefing.open { display: block; animation: float-in 0.35s ease; }
+    .briefing h3 {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+    .briefing ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+    .briefing .headline { color: var(--phosphor); font-family: var(--font-display); letter-spacing: 0.06em; }
+    dialog.wide { width: min(640px, 94vw); }
+
+    /* Mini assist chat dock */
+    .chat-fab {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 20;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 1px solid var(--line-hot);
+      background: linear-gradient(145deg, rgba(0, 40, 35, 0.95), rgba(4, 18, 28, 0.98));
+      color: var(--phosphor);
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(0, 255, 166, 0.25);
+    }
+    .chat-fab:hover { border-color: var(--phosphor); }
+    .chat-dock {
+      position: fixed;
+      right: 22px;
+      bottom: 90px;
+      z-index: 20;
+      width: min(380px, calc(100vw - 32px));
+      height: min(520px, calc(100vh - 120px));
+      display: none;
+      flex-direction: column;
+      border: 1px solid var(--line-hot);
+      background: rgba(4, 14, 22, 0.96);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 0 40px rgba(0, 255, 166, 0.12);
+      animation: float-in 0.25s ease;
+    }
+    .chat-dock.open { display: flex; }
+    .chat-dock header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--phosphor);
+    }
+    .chat-dock header button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .chat-log {
+      flex: 1;
+      overflow: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .bubble {
+      max-width: 92%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: rgba(0, 255, 166, 0.08);
+      border-color: rgba(0, 255, 166, 0.35);
+    }
+    .bubble.assistant {
+      align-self: flex-start;
+      background: rgba(94, 240, 255, 0.06);
+      border-color: rgba(94, 240, 255, 0.25);
+    }
+    .chat-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 12px 8px;
+    }
+    .chat-chips button {
+      font-size: 12px;
+      padding: 4px 8px;
+    }
+    .chat-tasks {
+      padding: 0 12px 8px;
+      display: grid;
+      gap: 6px;
+      max-height: 140px;
+      overflow: auto;
+    }
+    .chat-tasks label {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--text);
+      font-size: 12px;
+      border: 1px solid var(--line);
+      padding: 6px 8px;
+      background: rgba(0, 255, 166, 0.04);
+    }
+    .chat-compose {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      padding: 10px 12px;
+      border-top: 1px solid var(--line);
+    }
+    .chat-compose input {
+      width: 100%;
+    }
+    .chat-compose .row-actions {
+      display: flex;
+      gap: 6px;
+      grid-column: 1 / -1;
+    }
+
+    @media (max-width: 900px) {
+      .orbit { display: none; }
+      main#board { grid-template-columns: repeat(7, minmax(160px, 70vw)); }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>Inferge board</h1>
-      <div class="muted">Ideas → Ready → Claimed → Verify → Review → Learn → Done</div>
+  <canvas id="space" aria-hidden="true"></canvas>
+  <div class="hud-grid" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <div class="shell">
+    <header class="command">
+      <div class="orbit" aria-hidden="true"></div>
+      <h1 class="brand">Inferge</h1>
+      <p class="tagline">
+        Issue directives. The forge builds.
+        <span class="cursor" aria-hidden="true"></span>
+      </p>
+      <div class="cta-row">
+        <button class="primary" id="forgePrompt" type="button">Forge from prompt</button>
+        <button class="ghost" id="newCard" type="button">Issue directive</button>
+        <button class="ghost" id="summarizeBoard" type="button">Summarize</button>
+        <button class="ghost" id="refresh" type="button">Resync</button>
+        <div class="status-chip"><span class="dot"></span> uplink live · dry runway</div>
+      </div>
+    </header>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track" id="ticker">
+        <span>matrix handshake</span>
+        <span>awaiting human directive</span>
+        <span>verify gate armed</span>
+        <span>tang packs standing by</span>
+        <span>prompt → tasks → ready → agents</span>
+        <span>ideas → ready → claimed → verify → review → learn → done</span>
+        <span>matrix handshake</span>
+        <span>awaiting human directive</span>
+        <span>verify gate armed</span>
+        <span>tang packs standing by</span>
+        <span>prompt → tasks → ready → agents</span>
+        <span>ideas → ready → claimed → verify → review → learn → done</span>
+      </div>
     </div>
-    <div class="actions">
-      <button class="primary" id="newCard">New Idea</button>
-      <button id="refresh">Refresh</button>
-    </div>
-  </header>
-  <main id="board"></main>
+
+    <aside class="briefing" id="briefing" hidden>
+      <h3>Briefing</h3>
+      <div class="headline" id="briefHeadline"></div>
+      <p id="briefSummary" class="meta"></p>
+      <ul id="briefFocus"></ul>
+    </aside>
+
+    <main id="board"></main>
+  </div>
 
   <dialog id="createDialog">
     <form method="dialog" id="createForm">
-      <h2>New Idea</h2>
-      <label>Title <input name="title" required /></label>
-      <label>Outcome <textarea name="outcome" rows="3"></textarea></label>
-      <label>Repo <input name="repo" placeholder="DataKnifeAI/inferge" /></label>
-      <label>Acceptance <textarea name="acceptance" rows="2"></textarea></label>
+      <h2>New directive</h2>
+      <label>Title <input name="title" required placeholder="What should we forge?" /></label>
+      <label>Outcome <textarea name="outcome" rows="3" placeholder="Desired end state"></textarea></label>
+      <label>Repo <select name="repo" id="createRepo" required></select></label>
+      <label>Acceptance <textarea name="acceptance" rows="2" placeholder="How we know it's done"></textarea></label>
       <label>Priority
         <select name="priority">
-          <option value="1">1 urgent</option>
+          <option value="1">1 — critical</option>
           <option value="2">2</option>
           <option value="3" selected>3</option>
           <option value="4">4</option>
-          <option value="5">5 low</option>
+          <option value="5">5 — drift</option>
         </select>
       </label>
       <div class="actions">
-        <button value="cancel">Cancel</button>
-        <button class="primary" value="ok">Create</button>
+        <button value="cancel" type="submit">Abort</button>
+        <button class="primary" value="ok" type="submit">Transmit</button>
       </div>
     </form>
   </dialog>
+
+  <dialog id="forgeDialog" class="wide">
+    <form method="dialog" id="forgeForm">
+      <h2>Forge from prompt</h2>
+      <p class="meta" style="margin:0;text-transform:none;letter-spacing:0;color:var(--muted)">
+        Describe the outcome. Inferge proposes task chips — accept what agents should run.
+      </p>
+      <label>Directive
+        <textarea name="prompt" id="forgePromptText" rows="4" required
+          placeholder="e.g. Harden Tang verify on inferge and billet; document the dry-run spend guards"></textarea>
+      </label>
+      <label>Default repo <select name="repo" id="forgeRepo"></select></label>
+      <div class="actions" style="justify-content:flex-start">
+        <button type="button" class="primary" id="forgeGenerate">Generate tasks</button>
+        <button value="cancel" type="submit">Abort</button>
+      </div>
+      <div class="chip-grid" id="forgeChips"></div>
+      <div class="actions">
+        <button type="button" id="forgeAccept" class="primary" disabled>Accept selected → Ideas</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="promoteDialog">
+    <form method="dialog" id="promoteForm">
+      <h2>Promote to Ready</h2>
+      <input type="hidden" name="card_id" id="promoteCardId" />
+      <label>Repo <select name="repo" id="promoteRepo" required></select></label>
+      <label>Acceptance <textarea name="acceptance" rows="3" required placeholder="Done when…"></textarea></label>
+      <label>Verify path <input name="verify_path" value="make verify" required /></label>
+      <div class="actions">
+        <button value="cancel" type="submit">Abort</button>
+        <button class="primary" value="ok" type="submit">Promote</button>
+      </div>
+    </form>
+  </dialog>
+
+  <button type="button" class="chat-fab" id="chatFab" title="Assist chat">Chat</button>
+  <aside class="chat-dock" id="chatDock" aria-label="Assist chat">
+    <header>
+      <span>Assist</span>
+      <button type="button" id="chatClose" aria-label="Close chat">×</button>
+    </header>
+    <div class="chat-log" id="chatLog"></div>
+    <div class="chat-chips" id="chatChips"></div>
+    <div class="chat-tasks" id="chatTasks"></div>
+    <div class="chat-compose">
+      <input id="chatInput" type="text" placeholder="What should agents forge?" autocomplete="off" />
+      <button type="button" class="primary" id="chatSend">Send</button>
+      <div class="row-actions">
+        <button type="button" id="chatAccept" class="primary" disabled>Accept tasks → Ideas</button>
+        <button type="button" class="ghost" id="chatClear">Clear</button>
+      </div>
+    </div>
+  </aside>
 
   <script>
     const COLUMNS = ["Ideas", "Ready", "Claimed", "Verify", "Review", "Learn", "Done"];
     const boardEl = document.getElementById("board");
     const dialog = document.getElementById("createDialog");
     const form = document.getElementById("createForm");
+    const forgeDialog = document.getElementById("forgeDialog");
+    const promoteDialog = document.getElementById("promoteDialog");
+    const promoteForm = document.getElementById("promoteForm");
+    let REPOS = [];
+    let pendingTasks = [];
+    let chatHistory = [];
+    let chatPendingTasks = [];
+
+    /* --- space + matrix rain --- */
+    (function atmosphere() {
+      const canvas = document.getElementById("space");
+      const ctx = canvas.getContext("2d");
+      let w = 0, h = 0, stars = [], drops = [];
+      const glyphs = "01アイウエオカキクケコサシスセソタチツテトナニヌネノﾊﾐﾋｰｳｼﾅﾓﾆｻﾜﾂｵﾘｱﾎﾃﾏｹﾒﾓﾗｾﾈｽﾀﾇﾍ<>[]{}#$%&";
+
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+        stars = Array.from({ length: Math.floor((w * h) / 14000) }, () => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          z: Math.random() * 1.5 + 0.2,
+          p: Math.random(),
+        }));
+        const cols = Math.ceil(w / 18);
+        drops = Array.from({ length: cols }, () => Math.random() * h);
+      }
+
+      function frame() {
+        ctx.fillStyle = "rgba(2, 6, 12, 0.22)";
+        ctx.fillRect(0, 0, w, h);
+
+        // stars
+        for (const s of stars) {
+          const a = 0.25 + s.p * 0.75;
+          ctx.fillStyle = `rgba(180, 230, 255, ${a})`;
+          ctx.fillRect(s.x, s.y, s.z, s.z);
+          s.y += s.z * 0.05;
+          if (s.y > h) { s.y = 0; s.x = Math.random() * w; }
+        }
+
+        // matrix rain
+        ctx.font = "13px Share Tech Mono, monospace";
+        for (let i = 0; i < drops.length; i++) {
+          const ch = glyphs[(Math.random() * glyphs.length) | 0];
+          const x = i * 18;
+          const y = drops[i] * 18;
+          ctx.fillStyle = i % 7 === 0 ? "rgba(94, 240, 255, 0.85)" : "rgba(0, 255, 166, 0.55)";
+          ctx.fillText(ch, x, y);
+          if (y > h && Math.random() > 0.975) drops[i] = 0;
+          drops[i]++;
+        }
+        requestAnimationFrame(frame);
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+      // seed void once
+      ctx.fillStyle = "#02060c";
+      ctx.fillRect(0, 0, w, h);
+      requestAnimationFrame(frame);
+    })();
 
     async function api(path, opts = {}) {
       const res = await fetch(path, {
@@ -176,8 +828,70 @@
       }
       boardEl.innerHTML = COLUMNS.map((col) => {
         const cards = byCol[col] || [];
-        return `<section class="col"><h2>${col} (${cards.length})</h2>${cards.map(cardHtml).join("")}</section>`;
+        const body = cards.length
+          ? cards.map(cardHtml).join("")
+          : `<div class="empty">no signal</div>`;
+        return `<section class="col"><h2>${col} <span class="count">${cards.length}</span></h2>${body}</section>`;
       }).join("");
+    }
+
+    function fillRepoSelect(sel, { allowEmpty = false, selected = "" } = {}) {
+      if (!sel) return;
+      const opts = [];
+      if (allowEmpty) opts.push(`<option value="">(pick later)</option>`);
+      for (const r of REPOS) {
+        const full = r.full_name || r.name || r;
+        const label = r.description ? `${full} — ${r.description}` : full;
+        opts.push(
+          `<option value="${escapeHtml(full)}"${full === selected ? " selected" : ""}>${escapeHtml(label)}</option>`
+        );
+      }
+      if (!REPOS.length && !allowEmpty) {
+        opts.push(`<option value="">(no allowlisted repos)</option>`);
+      }
+      sel.innerHTML = opts.join("");
+    }
+
+    async function loadRepos() {
+      try {
+        const data = await api("/v1/board/repos");
+        REPOS = data.repos || [];
+      } catch {
+        REPOS = [];
+      }
+      fillRepoSelect(document.getElementById("createRepo"));
+      fillRepoSelect(document.getElementById("forgeRepo"), { allowEmpty: true });
+      fillRepoSelect(document.getElementById("promoteRepo"));
+    }
+
+    function renderForgeChips(tasks) {
+      pendingTasks = tasks || [];
+      const grid = document.getElementById("forgeChips");
+      const acceptBtn = document.getElementById("forgeAccept");
+      if (!pendingTasks.length) {
+        grid.innerHTML = `<div class="meta">No tasks yet — generate first.</div>`;
+        acceptBtn.disabled = true;
+        return;
+      }
+      grid.innerHTML = pendingTasks
+        .map(
+          (t, i) => `<div class="chip" data-i="${i}">
+          <label class="row">
+            <input type="checkbox" checked data-i="${i}" />
+            <span><strong>${escapeHtml(t.title)}</strong><br/>
+            <span class="meta">${escapeHtml(t.repo || "—")} · p${t.priority || 3}<br/>${escapeHtml((t.outcome || "").slice(0, 160))}</span></span>
+          </label>
+        </div>`
+        )
+        .join("");
+      acceptBtn.disabled = false;
+      grid.querySelectorAll("input[type=checkbox]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          cb.closest(".chip").classList.toggle("selected", cb.checked);
+          acceptBtn.disabled = !grid.querySelector("input[type=checkbox]:checked");
+        });
+        cb.closest(".chip").classList.add("selected");
+      });
     }
 
     boardEl.addEventListener("click", async (ev) => {
@@ -187,14 +901,12 @@
       const act = btn.dataset.act;
       try {
         if (act === "promote") {
-          const acceptance = prompt("Acceptance criteria?");
-          const repo = prompt("Repo (owner/name)?");
-          const verify_path = prompt("Verify path?", "make verify");
-          if (!acceptance || !repo || !verify_path) return;
-          await api(`/v1/board/cards/${id}/promote`, {
-            method: "POST",
-            body: JSON.stringify({ acceptance, repo, verify_path }),
-          });
+          document.getElementById("promoteCardId").value = id;
+          fillRepoSelect(document.getElementById("promoteRepo"));
+          promoteForm.querySelector('[name="acceptance"]').value = "";
+          promoteForm.querySelector('[name="verify_path"]').value = "make verify";
+          promoteDialog.showModal();
+          return;
         } else if (act === "hold") {
           await api(`/v1/board/cards/${id}/hold`, { method: "POST" });
         } else if (act === "cancel") {
@@ -206,10 +918,90 @@
       }
     });
 
+    promoteDialog.addEventListener("close", async () => {
+      if (promoteDialog.returnValue !== "ok") return;
+      const fd = new FormData(promoteForm);
+      const id = fd.get("card_id");
+      try {
+        await api(`/v1/board/cards/${id}/promote`, {
+          method: "POST",
+          body: JSON.stringify({
+            acceptance: fd.get("acceptance"),
+            repo: fd.get("repo"),
+            verify_path: fd.get("verify_path") || "make verify",
+          }),
+        });
+        await render();
+      } catch (err) {
+        alert(err.message || String(err));
+      }
+    });
+
     document.getElementById("refresh").onclick = () => render().catch((e) => alert(e));
-    document.getElementById("newCard").onclick = () => dialog.showModal();
-    form.addEventListener("close", async () => {
-      if (form.returnValue !== "ok") return;
+    document.getElementById("newCard").onclick = () => {
+      fillRepoSelect(document.getElementById("createRepo"));
+      dialog.showModal();
+    };
+    document.getElementById("forgePrompt").onclick = () => {
+      fillRepoSelect(document.getElementById("forgeRepo"), { allowEmpty: true });
+      renderForgeChips([]);
+      forgeDialog.showModal();
+    };
+
+    document.getElementById("forgeGenerate").onclick = async () => {
+      const prompt = document.getElementById("forgePromptText").value.trim();
+      const repo = document.getElementById("forgeRepo").value;
+      if (!prompt) return;
+      try {
+        const data = await api("/v1/board/assist/generate", {
+          method: "POST",
+          body: JSON.stringify({ prompt, repo, count: 4 }),
+        });
+        renderForgeChips(data.tasks || []);
+      } catch (err) {
+        alert(err.message || String(err));
+      }
+    };
+
+    document.getElementById("forgeAccept").onclick = async () => {
+      const grid = document.getElementById("forgeChips");
+      const selected = [...grid.querySelectorAll("input[type=checkbox]:checked")].map(
+        (cb) => pendingTasks[Number(cb.dataset.i)]
+      );
+      if (!selected.length) return;
+      try {
+        await api("/v1/board/assist/accept", {
+          method: "POST",
+          body: JSON.stringify({ tasks: selected }),
+        });
+        forgeDialog.close();
+        await render();
+      } catch (err) {
+        alert(err.message || String(err));
+      }
+    };
+
+    document.getElementById("summarizeBoard").onclick = async () => {
+      const panel = document.getElementById("briefing");
+      try {
+        const data = await api("/v1/board/assist/summarize", {
+          method: "POST",
+          body: JSON.stringify({}),
+        });
+        document.getElementById("briefHeadline").textContent = data.headline || "";
+        document.getElementById("briefSummary").textContent = data.summary || "";
+        const focus = document.getElementById("briefFocus");
+        const items = [...(data.focus || []), ...(data.risks || []).map((r) => `Risk: ${r}`)];
+        focus.innerHTML = items.map((x) => `<li>${escapeHtml(x)}</li>`).join("");
+        panel.hidden = false;
+        panel.classList.add("open");
+      } catch (err) {
+        alert(err.message || String(err));
+      }
+    };
+
+    dialog.addEventListener("close", async () => {
+      if (dialog.returnValue !== "ok") return;
       const fd = new FormData(form);
       try {
         await api("/v1/board/cards", {
@@ -230,8 +1022,127 @@
       }
     });
 
-    render().catch((e) => {
-      boardEl.innerHTML = `<p class="muted">Failed to load board: ${escapeHtml(e.message || e)}</p>`;
+    /* --- mini assist chat --- */
+    const chatDock = document.getElementById("chatDock");
+    const chatLog = document.getElementById("chatLog");
+    const chatChips = document.getElementById("chatChips");
+    const chatTasks = document.getElementById("chatTasks");
+    const chatInput = document.getElementById("chatInput");
+    const chatAccept = document.getElementById("chatAccept");
+
+    function appendBubble(role, text) {
+      const div = document.createElement("div");
+      div.className = `bubble ${role}`;
+      div.textContent = text;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function renderChatTasks(tasks) {
+      chatPendingTasks = tasks || [];
+      if (!chatPendingTasks.length) {
+        chatTasks.innerHTML = "";
+        chatAccept.disabled = true;
+        return;
+      }
+      chatTasks.innerHTML = chatPendingTasks
+        .map(
+          (t, i) => `<label>
+          <input type="checkbox" checked data-i="${i}" />
+          <span><strong>${escapeHtml(t.title)}</strong><br/>
+          <span class="meta">${escapeHtml(t.repo || "—")} · ${escapeHtml((t.outcome || "").slice(0, 100))}</span></span>
+        </label>`
+        )
+        .join("");
+      chatAccept.disabled = false;
+    }
+
+    function renderChatQuestions(questions) {
+      chatChips.innerHTML = "";
+      for (const q of questions || []) {
+        for (const choice of q.choices || []) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = choice;
+          btn.onclick = () => sendChat(`${q.text}: ${choice}`);
+          chatChips.appendChild(btn);
+        }
+      }
+    }
+
+    async function sendChat(message) {
+      const text = (message || "").trim();
+      if (!text) return;
+      appendBubble("user", text);
+      chatHistory.push({ role: "user", content: text });
+      chatInput.value = "";
+      chatChips.innerHTML = "";
+      try {
+        const data = await api("/v1/board/assist/chat", {
+          method: "POST",
+          body: JSON.stringify({
+            message: text,
+            history: chatHistory.slice(0, -1),
+            repo: document.getElementById("forgeRepo")?.value || "",
+          }),
+        });
+        const reply = data.reply || "…";
+        appendBubble("assistant", reply);
+        chatHistory.push({ role: "assistant", content: reply });
+        renderChatQuestions(data.questions || []);
+        renderChatTasks(data.tasks || []);
+      } catch (err) {
+        appendBubble("assistant", err.message || String(err));
+      }
+    }
+
+    document.getElementById("chatFab").onclick = () => {
+      chatDock.classList.toggle("open");
+      if (chatDock.classList.contains("open") && !chatLog.childElementCount) {
+        appendBubble(
+          "assistant",
+          "Describe what you want forged. If detail is thin I’ll ask chip questions, then draft Ideas."
+        );
+      }
+      chatInput.focus();
+    };
+    document.getElementById("chatClose").onclick = () => chatDock.classList.remove("open");
+    document.getElementById("chatSend").onclick = () => sendChat(chatInput.value);
+    chatInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        sendChat(chatInput.value);
+      }
+    });
+    document.getElementById("chatClear").onclick = () => {
+      chatHistory = [];
+      chatPendingTasks = [];
+      chatLog.innerHTML = "";
+      chatChips.innerHTML = "";
+      chatTasks.innerHTML = "";
+      chatAccept.disabled = true;
+      appendBubble("assistant", "Cleared. What should agents work on?");
+    };
+    chatAccept.onclick = async () => {
+      const selected = [...chatTasks.querySelectorAll("input[type=checkbox]:checked")].map(
+        (cb) => chatPendingTasks[Number(cb.dataset.i)]
+      );
+      if (!selected.length) return;
+      try {
+        await api("/v1/board/assist/accept", {
+          method: "POST",
+          body: JSON.stringify({ tasks: selected }),
+        });
+        appendBubble("assistant", `Dropped ${selected.length} Idea(s) on the board.`);
+        renderChatTasks([]);
+        await render();
+      } catch (err) {
+        appendBubble("assistant", err.message || String(err));
+      }
+    };
+
+    Promise.all([loadRepos(), render()]).catch((e) => {
+      boardEl.innerHTML = `<p class="empty">Failed to load board: ${escapeHtml(e.message || e)}</p>`;
     });
   </script>
 </body>

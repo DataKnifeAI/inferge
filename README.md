@@ -151,8 +151,29 @@ src/inferge/
 
 ## Board UI + MCP
 
-- UI: `GET /board` (static kanban over the board API)
-- MCP stdio: `inferge-mcp` (tools: `board_list`, `board_create_idea`, `board_promote`, `board_hold`)
+- UI: `GET /board` — kanban + **Forge from prompt**, **Summarize**, and a floating **Assist chat** (interview chips → task drafts → Ideas when detail is thin)
+- Assist HTTP: `POST /v1/board/assist/{generate,chat,summarize,accept}`, `GET /v1/board/repos`
+- **MCP in-cluster** (nprd): Deployment `inferge-mcp` next to the API, Streamable HTTP at `https://inferge.dataknife.net/mcp` (Ingress path → `inferge-mcp` Service). Proxies board tools to the Inferge API so the RWO SQLite volume stays single-writer.
+- Local stdio: `inferge-mcp` (default) or `MCP_TRANSPORT=http inferge-mcp` for Streamable HTTP on `:8090`
+
+Remote (Cursor / Hermes):
+
+```json
+{
+  "mcpServers": {
+    "inferge": {
+      "url": "https://inferge.dataknife.net/mcp",
+      "headers": {
+        "Authorization": "Bearer ${INFERGE_WORKER_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+Local stdio still works with `command: inferge-mcp` + `INFERGE_STATE_DSN`.
+
+Tools: `board_list`, `board_list_repos`, `board_create_idea`, `board_promote`, `board_hold`, `board_cancel`, `board_generate_tasks`, `board_chat`, `board_accept_tasks`. Use `board_chat` when the operator lacks detail; `board_accept_tasks` / `board_create_idea` to enqueue work other agents can claim.
 
 ## Worker image
 

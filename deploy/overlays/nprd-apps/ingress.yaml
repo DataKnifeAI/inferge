@@ -19,6 +19,14 @@ spec:
     - host: inferge.dataknife.net
       http:
         paths:
+          # Streamable HTTP MCP for Cursor / Hermes (sibling Deployment).
+          - path: /mcp
+            pathType: Prefix
+            backend:
+              service:
+                name: inferge-mcp
+                port:
+                  number: 80
           - path: /
             pathType: Prefix
             backend:
@@ -26,3 +34,4 @@ spec:
                 name: inferge
                 port:
                   number: 80
+

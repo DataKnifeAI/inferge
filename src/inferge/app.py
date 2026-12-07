@@ -9,6 +9,14 @@ from typing import Any
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
+from inferge.assist import (
+    ChatBody,
+    GenerateBody,
+    SummarizeBody,
+    chat_assist,
+    generate_tasks,
+    summarize_board,
+)
 from inferge.board.jobs import enqueue_job_for_card
 from inferge.board.models import BoardColumn, CardCreate, CardPromote
 from inferge.board.service import BoardService
@@ -21,6 +29,7 @@ from inferge.jobs.models import CompleteBody, ProgressBody
 from inferge.jobs.queue import JobsQueue
 from inferge.learn.service import Learner
 from inferge.projection import build_projector
+from inferge.repos import list_allowlisted_repos
 from inferge.scouts import build_scouts_router
 from inferge.service import Herald
 from inferge.spend import act_hour_blocked
@@ -176,6 +185,70 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         col = BoardColumn(column) if column else None
         cards = board.list(column=col, limit=limit)
         return {"cards": [c.model_dump(mode="json") for c in cards]}
+
+    @app.get("/v1/board/repos")
+    async def list_repos() -> dict[str, Any]:
+        """Allowlisted GitHub repos for pickers (Freya-style catalog)."""
+        repos = await list_allowlisted_repos(settings)
+        return {"repos": repos}
+
+    @app.post("/v1/board/assist/generate")
+    async def assist_generate(body: GenerateBody) -> dict[str, Any]:
+        """Prompt → task suggestions (operator accepts chips → Ideas)."""
+        if not body.prompt.strip():
+            raise HTTPException(status_code=400, detail="prompt required")
+        tasks = await generate_tasks(settings, body)
+        return {"tasks": [t.model_dump() for t in tasks]}
+
+    @app.post("/v1/board/assist/chat")
+    async def assist_chat(body: ChatBody) -> dict[str, Any]:
+        """Mini intake chatbot — interview chips + optional task drafts."""
+        if not body.message.strip():
+            raise HTTPException(status_code=400, detail="message required")
+        return await chat_assist(settings, body)
+
+    @app.post("/v1/board/assist/summarize")
+    async def assist_summarize(body: SummarizeBody | None = None) -> dict[str, Any]:
+        """Board (or one card) briefing for the operator."""
+        payload = body or SummarizeBody()
+        if payload.card_id:
+            card = board.get(payload.card_id)
+            cards = [card]
+        else:
+            cards = board.list(limit=200)
+        return await summarize_board(settings, cards)
+
+    @app.post("/v1/board/assist/accept")
+    async def assist_accept(body: dict[str, Any]) -> dict[str, Any]:
+        """Accept selected generate chips as Ideas (batch create)."""
+        raw_tasks = body.get("tasks")
+        if not isinstance(raw_tasks, list) or not raw_tasks:
+            raise HTTPException(status_code=400, detail="tasks required")
+        created: list[dict[str, Any]] = []
+        for item in raw_tasks[:12]:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or "").strip()
+            if not title:
+                continue
+            links: dict[str, str] = {}
+            verify = str(item.get("verify_path") or "").strip()
+            if verify:
+                links["verify_path"] = verify
+            card = board.create(
+                CardCreate(
+                    title=title,
+                    outcome=str(item.get("outcome") or ""),
+                    repo=str(item.get("repo") or ""),
+                    acceptance=str(item.get("acceptance") or ""),
+                    priority=max(1, min(5, int(item.get("priority") or 3))),
+                    source="human",
+                    links=links,
+                )
+            )
+            card = await _maybe_project(card, "created")
+            created.append(card.model_dump(mode="json"))
+        return {"cards": created}
 
     async def _maybe_project(card: Any, event: str) -> Any:
         if projector is None:
