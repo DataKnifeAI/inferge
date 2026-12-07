@@ -336,4 +336,14 @@ def _run_response(run: Any, *, ignored_if_none: bool) -> JSONResponse:
     )
 
 
-app = create_app()
+def __getattr__(name: str) -> Any:
+    """Lazy ASGI app so importing create_app does not open the state DB.
+
+    Warm workers run `make verify` with API env (sqlite under /data). Tests
+    import create_app and must not mkdir that path.
+    """
+    if name == "app":
+        asgi = create_app()
+        globals()["app"] = asgi
+        return asgi
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
