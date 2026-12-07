@@ -28,6 +28,7 @@ def settings() -> Settings:
         github_webhook_secret=GITHUB_SECRET,
         gitlab_webhook_token=GITLAB_TOKEN,
         openai_api_key="",
+        openrouter_api_key="",
         coder_access_url="",
         coder_token="",
     )

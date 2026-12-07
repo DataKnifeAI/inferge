@@ -12,7 +12,8 @@ RUN apt-get update \
 COPY pyproject.toml README.md LICENSE /app/
 COPY src/ /app/src/
 
-RUN pip install --no-cache-dir . \
+# .[dev] so cloned repos can run `make verify` (ruff + pytest).
+RUN pip install --no-cache-dir ".[dev]" \
     && useradd --create-home --uid 1000 inferge \
     && mkdir -p /work \
     && chown -R inferge:inferge /app /work

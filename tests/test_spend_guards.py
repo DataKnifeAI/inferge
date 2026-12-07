@@ -60,7 +60,7 @@ def test_enqueue_does_not_resurrect_terminal_job() -> None:
     store = MemoryStore()
     board = BoardService(MemoryBoardStore())
     settings = _settings()
-    card = _ready_card(board)
+    _ready_card(board)
     claimed = board.claim_ready("w1")
     assert claimed is not None
     first = enqueue_job_for_card(
@@ -89,7 +89,7 @@ def test_enqueue_parks_when_attempts_exhausted() -> None:
     store = MemoryStore()
     board = BoardService(MemoryBoardStore())
     settings = _settings(card_max_attempts=1)
-    card = _ready_card(board)
+    _ready_card(board)
     claimed = board.claim_ready("w1")
     assert claimed is not None
     assert (
