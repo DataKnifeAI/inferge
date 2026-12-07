@@ -13,8 +13,8 @@ def _issue_payload() -> dict:
         "event_type": "issue",
         "project": {
             "id": 42,
-            "path_with_namespace": "dk-raas/slashbay",
-            "http_url": "https://gitlab.com/dk-raas/slashbay.git",
+            "path_with_namespace": "dk-raas/inferge",
+            "http_url": "https://gitlab.com/dk-raas/inferge.git",
         },
         "object_attributes": {
             "action": "open",
@@ -23,7 +23,7 @@ def _issue_payload() -> dict:
             "description": (
                 "Use hmac.compare_digest for X-Gitlab-Token so timing leaks stay boring."
             ),
-            "url": "https://gitlab.com/dk-raas/slashbay/-/issues/3",
+            "url": "https://gitlab.com/dk-raas/inferge/-/issues/3",
         },
         "labels": [],
     }

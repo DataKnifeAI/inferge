@@ -6,8 +6,8 @@ import hmac
 import pytest
 from fastapi.testclient import TestClient
 
-from slashbay.app import create_app
-from slashbay.config import Settings
+from inferge.app import create_app
+from inferge.config import Settings
 
 GITHUB_SECRET = "github-test-secret"
 GITLAB_TOKEN = "gitlab-test-token"

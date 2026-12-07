@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from slashbay.worker.verify import resolve_verify_command, run_verify
+from inferge.worker.verify import resolve_verify_command, run_verify
 
 
 def test_resolve_make_verify(tmp_path: Path) -> None:

@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "slashbay"
+name = "inferge"
 version = "0.1.0"
 description = "DataKnifeAI RSI plane: issue herald, work board, and warm-worker pull queue."
 readme = "README.md"
@@ -44,17 +44,17 @@ postgres = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/DataKnifeAI/slashbay"
-Repository = "https://github.com/DataKnifeAI/slashbay.git"
-Issues = "https://github.com/DataKnifeAI/slashbay/issues"
+Homepage = "https://github.com/DataKnifeAI/inferge"
+Repository = "https://github.com/DataKnifeAI/inferge.git"
+Issues = "https://github.com/DataKnifeAI/inferge/issues"
 
 [project.scripts]
-slashbay = "slashbay.__main__:main"
-slashbay-worker = "slashbay.worker.cli:main"
-slashbay-mcp = "slashbay.mcp_server:main"
+inferge = "inferge.__main__:main"
+inferge-worker = "inferge.worker.cli:main"
+inferge-mcp = "inferge.mcp_server:main"
 
 [tool.setuptools.package-data]
-slashbay = ["static/*"]
+inferge = ["static/*"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

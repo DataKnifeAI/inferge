@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: slashbay
+  name: inferge
   labels:
-    app.kubernetes.io/name: slashbay
+    app.kubernetes.io/name: inferge
     managed-by: gitops

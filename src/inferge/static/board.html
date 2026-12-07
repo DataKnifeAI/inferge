@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Inferge board</title>
+  <style>
+    :root {
+      --bg: #0b1118;
+      --panel: #121a24;
+      --line: rgba(140, 190, 210, 0.16);
+      --text: #e6eef5;
+      --muted: #7f93a8;
+      --accent: #5ec8e8;
+      --ok: #3dce9a;
+      --warn: #e2b34a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 16px;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0; font-size: 18px; letter-spacing: 0.04em; }
+    .muted { color: var(--muted); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, input, textarea, select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 8px 10px;
+      font: inherit;
+    }
+    button { cursor: pointer; }
+    button.primary { border-color: var(--accent); color: var(--accent); }
+    main {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(160px, 1fr));
+      gap: 10px;
+      padding: 16px 24px 32px;
+      overflow-x: auto;
+    }
+    .col {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      min-height: 60vh;
+      padding: 10px;
+    }
+    .col h2 {
+      margin: 0 0 10px;
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 8px;
+      margin-bottom: 8px;
+      background: rgba(255,255,255,0.02);
+    }
+    .card .title { font-weight: 600; margin-bottom: 4px; }
+    .card .meta { color: var(--muted); font-size: 11px; }
+    .card .ops { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .card button { padding: 4px 6px; font-size: 11px; }
+    dialog {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 16px;
+      width: min(480px, 92vw);
+    }
+    dialog::backdrop { background: rgba(0,0,0,0.55); }
+    form { display: grid; gap: 8px; }
+    label { display: grid; gap: 4px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Inferge board</h1>
+      <div class="muted">Ideas → Ready → Claimed → Verify → Review → Learn → Done</div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="newCard">New Idea</button>
+      <button id="refresh">Refresh</button>
+    </div>
+  </header>
+  <main id="board"></main>
+
+  <dialog id="createDialog">
+    <form method="dialog" id="createForm">
+      <h2>New Idea</h2>
+      <label>Title <input name="title" required /></label>
+      <label>Outcome <textarea name="outcome" rows="3"></textarea></label>
+      <label>Repo <input name="repo" placeholder="DataKnifeAI/inferge" /></label>
+      <label>Acceptance <textarea name="acceptance" rows="2"></textarea></label>
+      <label>Priority
+        <select name="priority">
+          <option value="1">1 urgent</option>
+          <option value="2">2</option>
+          <option value="3" selected>3</option>
+          <option value="4">4</option>
+          <option value="5">5 low</option>
+        </select>
+      </label>
+      <div class="actions">
+        <button value="cancel">Cancel</button>
+        <button class="primary" value="ok">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const COLUMNS = ["Ideas", "Ready", "Claimed", "Verify", "Review", "Learn", "Done"];
+    const boardEl = document.getElementById("board");
+    const dialog = document.getElementById("createDialog");
+    const form = document.getElementById("createForm");
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+        ...opts,
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || res.statusText);
+      }
+      if (res.status === 204) return null;
+      return res.json();
+    }
+
+    function cardHtml(card) {
+      const ops = [];
+      if (card.column === "Ideas") {
+        ops.push(`<button data-act="promote" data-id="${card.id}">Promote</button>`);
+        ops.push(`<button data-act="hold" data-id="${card.id}">Hold</button>`);
+      }
+      ops.push(`<button data-act="cancel" data-id="${card.id}">Cancel</button>`);
+      return `<article class="card">
+        <div class="title">${escapeHtml(card.title)}</div>
+        <div class="meta">${escapeHtml(card.repo || "—")} · p${card.priority} · ${escapeHtml(card.source || "")}</div>
+        <div class="meta">${escapeHtml((card.outcome || "").slice(0, 120))}</div>
+        <div class="ops">${ops.join("")}</div>
+      </article>`;
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    async function render() {
+      const data = await api("/v1/board/cards?limit=500");
+      const byCol = Object.fromEntries(COLUMNS.map((c) => [c, []]));
+      for (const card of data.cards || []) {
+        (byCol[card.column] || byCol.Ideas).push(card);
+      }
+      boardEl.innerHTML = COLUMNS.map((col) => {
+        const cards = byCol[col] || [];
+        return `<section class="col"><h2>${col} (${cards.length})</h2>${cards.map(cardHtml).join("")}</section>`;
+      }).join("");
+    }
+
+    boardEl.addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("button[data-act]");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const act = btn.dataset.act;
+      try {
+        if (act === "promote") {
+          const acceptance = prompt("Acceptance criteria?");
+          const repo = prompt("Repo (owner/name)?");
+          const verify_path = prompt("Verify path?", "make verify");
+          if (!acceptance || !repo || !verify_path) return;
+          await api(`/v1/board/cards/${id}/promote`, {
+            method: "POST",
+            body: JSON.stringify({ acceptance, repo, verify_path }),
+          });
+        } else if (act === "hold") {
+          await api(`/v1/board/cards/${id}/hold`, { method: "POST" });
+        } else if (act === "cancel") {
+          await api(`/v1/board/cards/${id}/cancel`, { method: "POST" });
+        }
+        await render();
+      } catch (err) {
+        alert(err.message || String(err));
+      }
+    });
+
+    document.getElementById("refresh").onclick = () => render().catch((e) => alert(e));
+    document.getElementById("newCard").onclick = () => dialog.showModal();
+    form.addEventListener("close", async () => {
+      if (form.returnValue !== "ok") return;
+      const fd = new FormData(form);
+      try {
+        await api("/v1/board/cards", {
+          method: "POST",
+          body: JSON.stringify({
+            title: fd.get("title"),
+            outcome: fd.get("outcome"),
+            repo: fd.get("repo"),
+            acceptance: fd.get("acceptance"),
+            priority: Number(fd.get("priority") || 3),
+            source: "human",
+          }),
+        });
+        form.reset();
+        await render();
+      } catch (err) {
+        alert(err.message || String(err));
+      }
+    });
+
+    render().catch((e) => {
+      boardEl.innerHTML = `<p class="muted">Failed to load board: ${escapeHtml(e.message || e)}</p>`;
+    });
+  </script>
+</body>
+</html>

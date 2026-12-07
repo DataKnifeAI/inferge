@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from slashbay.app import create_app
-from slashbay.config import Settings
+from inferge.app import create_app
+from inferge.config import Settings
 from tests.conftest import GITHUB_SECRET, GITLAB_TOKEN
 
 WORKER_TOKEN = "worker-test-token"

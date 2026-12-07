@@ -1,4 +1,4 @@
-# Mirror target: dk-raas/dkai/agents/slashbay
+# Mirror target: dk-raas/dkai/agents/inferge
 # GitHub is source of truth; this file builds/pushes Harbor after the mirror lands.
 # Harbor login is provided by the group's GitLab runners (same as high-command-*).
 # Group/project CI variables: HARBOR_REGISTRY, HARBOR_PROJECT (defaults below).
@@ -9,8 +9,8 @@ stages:
   - release
 
 variables:
-  IMAGE_NAME: slashbay
-  WORKER_IMAGE_NAME: slashbay-worker
+  IMAGE_NAME: inferge
+  WORKER_IMAGE_NAME: inferge-worker
   HARBOR_REGISTRY: harbor.dataknife.net
   HARBOR_PROJECT: library
 

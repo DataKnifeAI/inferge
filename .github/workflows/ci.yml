@@ -66,4 +66,4 @@ jobs:
       github.event_name == 'push' && github.ref == 'refs/heads/main'
     secrets: inherit
     with:
-      gitlab_mirror_path: dk-raas/dkai/agents/slashbay
+      gitlab_mirror_path: dk-raas/dkai/agents/inferge

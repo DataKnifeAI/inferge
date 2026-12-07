@@ -1,23 +1,23 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: slashbay-worker
-  namespace: slashbay
+  name: inferge-worker
+  namespace: inferge
   labels:
-    app: slashbay-worker
-    app.kubernetes.io/name: slashbay-worker
+    app: inferge-worker
+    app.kubernetes.io/name: inferge-worker
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: slashbay-worker
+      app: inferge-worker
   template:
     metadata:
       labels:
-        app: slashbay-worker
-        app.kubernetes.io/name: slashbay-worker
+        app: inferge-worker
+        app.kubernetes.io/name: inferge-worker
     spec:
-      serviceAccountName: slashbay
+      serviceAccountName: inferge
       imagePullSecrets:
         - name: harbor-registry-secret
       securityContext:
@@ -25,19 +25,19 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
       containers:
-        - name: slashbay-worker
-          image: harbor.dataknife.net/library/slashbay-worker:latest
+        - name: inferge-worker
+          image: harbor.dataknife.net/library/inferge-worker:latest
           imagePullPolicy: Always
           envFrom:
             - configMapRef:
-                name: slashbay-config
+                name: inferge-config
             - secretRef:
-                name: slashbay-secrets
+                name: inferge-secrets
                 optional: true
           env:
-            - name: SLASHBAY_URL
-              value: "http://slashbay.slashbay.svc.cluster.local"
-            - name: SLASHBAY_WORKER_NAME
+            - name: INFERGE_URL
+              value: "http://inferge.inferge.svc.cluster.local"
+            - name: INFERGE_WORKER_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name

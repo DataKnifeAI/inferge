@@ -1,8 +1,8 @@
-# Self-contained overlay for Fleet - no ../../base (path is slashbay/overlays/prd-apps)
+# Self-contained overlay for Fleet - no ../../base (path is inferge/overlays/prd-apps)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-namespace: slashbay
+namespace: inferge
 
 resources:
   - namespace.yaml

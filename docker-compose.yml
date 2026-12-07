@@ -1,18 +1,19 @@
 services:
-  slashbay:
+  inferge:
     build: .
-    image: slashbay:local
-    # Cluster image: harbor.dataknife.net/library/slashbay:latest
+    image: inferge:local
+    # Cluster image: harbor.dataknife.net/library/inferge:latest
     ports:
       - "8080:8080"
     env_file:
       - .env
     environment:
-      SLASHBAY_STATE_DSN: sqlite:////data/slashbay.db
-      SLASHBAY_HOST: 0.0.0.0
-      SLASHBAY_PORT: 8080
+      # Cutover from Slashbay: copy slashbay.db → inferge.db (and .board.db) into this volume first.
+      INFERGE_STATE_DSN: sqlite:////data/inferge.db
+      INFERGE_HOST: 0.0.0.0
+      INFERGE_PORT: 8080
     volumes:
-      - slashbay-data:/data
+      - inferge-data:/data
     healthcheck:
       test:
         [
@@ -26,4 +27,4 @@ services:
       retries: 3
 
 volumes:
-  slashbay-data:
+  inferge-data:
