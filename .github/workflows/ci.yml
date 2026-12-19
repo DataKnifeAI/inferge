@@ -54,7 +54,7 @@ jobs:
 
   push-to-gitlab:
     name: Push to GitLab
-    uses: DataKnifeAI/github-workflows/.github/workflows/reusable-gitlab-mirror-push.yml@main
+    uses: DataKnifeAI/sunobe/.github/workflows/mirror.yml@main
     needs:
       - test
       - manifests
@@ -62,6 +62,7 @@ jobs:
       always() && needs.test.result == 'success' &&
       needs.manifests.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main'
-    secrets: inherit
+    secrets:
+      GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
     with:
       gitlab_mirror_path: dk-raas/dkai/agents/inferge
