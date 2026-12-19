@@ -54,7 +54,7 @@ publish-worker:
       set -euo pipefail
       DEST="$HARBOR_REGISTRY/$HARBOR_PROJECT/$WORKER_IMAGE_NAME"
       SHA_TAG="$CI_COMMIT_SHA"
-      echo "Building $DEST (sha=$SHA_TAG)"
+      echo "Building $DEST from Dockerfile.worker (sha=$SHA_TAG)"
       OUTPUT_FLAGS="--output type=image,name=$DEST:$SHA_TAG,push=true"
       if [ "${CI_COMMIT_BRANCH:-}" = "${CI_DEFAULT_BRANCH:-}" ]; then
         OUTPUT_FLAGS="$OUTPUT_FLAGS --output type=image,name=$DEST:latest,push=true"
@@ -62,11 +62,10 @@ publish-worker:
       if [ -n "${CI_COMMIT_TAG:-}" ]; then
         OUTPUT_FLAGS="$OUTPUT_FLAGS --output type=image,name=$DEST:$CI_COMMIT_TAG,push=true"
       fi
-      buildctl-daemonless.sh build \
+      buildctl-daemonless.sh build --opt filename=Dockerfile.worker \
         --frontend dockerfile.v0 \
         --local context=. \
         --local dockerfile=. \
-        --opt filename=Dockerfile.worker \
         $OUTPUT_FLAGS
 
 release:
